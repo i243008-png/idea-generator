@@ -1,0 +1,58 @@
+"""Unit tests for M6 Knowledge Base: dedupe, hybrid retrieval, filters, citation IDs."""
+
+from __future__ import annotations
+
+from fastapi.testclient import TestClient
+
+from schemas.models import IdeaCard
+from services.kb.engine import HybridKnowledgeBase
+from services.kb.main import app
+
+
+def test_idempotent_ingestion_and_card_count() -> None:
+    client = TestClient(app)
+    stats = client.get("/stats").json()
+    assert stats["total_cards"] >= 1500
+    assert len(stats["sources"]) >= 3
+
+    # Re-ingest an existing card URL -> dropped without duplicate
+    sample = client.get("/cards?limit=1").json()["cards"][0]
+    res = client.post("/ingest", json={"cards": [sample], "run_source": "test_dedupe"}).json()
+    assert res["added"] == 0
+    assert res["dropped"] == 1
+
+
+def test_hybrid_search_filters_and_citations() -> None:
+    kb = HybridKnowledgeBase()
+    kb.ingest_cards(
+        [
+            IdeaCard(
+                id="c_hn_1",
+                name="SchemaDiff",
+                summary="Zero-downtime Postgres migration tool",
+                problem="Production migrations lock tables",
+                customer="backend devs",
+                niche_tags=["devtools", "hackernews"],
+                source="hackernews",
+                url="https://example.com/1",
+                published_at="2026-09-10",
+                text="SchemaDiff solves Postgres migration table locks for small teams.",
+            ),
+            IdeaCard(
+                id="c_gh_2",
+                name="LectureRAG",
+                summary="Offline lecture PDF citation tutor",
+                problem="Chatbots hallucinate slide numbers",
+                customer="students",
+                niche_tags=["education", "github"],
+                source="github",
+                url="https://example.com/2",
+                published_at="2026-04-01",
+                text="LectureRAG indexes lecture PDFs offline for university courses.",
+            ),
+        ]
+    )
+    items = kb.search("SchemaDiff migration", niche="devtools", source="hackernews")
+    assert len(items) == 1
+    assert items[0].evidence_id.startswith("c_hn_1#c")
+    assert items[0].card_id == "c_hn_1"
