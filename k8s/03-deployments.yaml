@@ -1,0 +1,396 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gateway
+  namespace: idea-validator
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  selector:
+    matchLabels: { app: gateway }
+  template:
+    metadata:
+      labels: { app: gateway }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 1000 }
+      containers:
+        - name: gateway
+          image: localhost:5000/idea-gateway:v1.0.0
+          ports: [{ containerPort: 8000 }]
+          envFrom:
+            - configMapRef: { name: app-env }
+            - secretRef: { name: app-secrets }
+          readinessProbe: { httpGet: { path: /ready, port: 8000 }, initialDelaySeconds: 5 }
+          livenessProbe: { httpGet: { path: /health, port: 8000 }, initialDelaySeconds: 10 }
+          resources:
+            requests: { cpu: "100m", memory: "128Mi" }
+            limits: { cpu: "500m", memory: "256Mi" }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ui
+  namespace: idea-validator
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  selector:
+    matchLabels: { app: ui }
+  template:
+    metadata:
+      labels: { app: ui }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 101 }
+      containers:
+        - name: ui
+          image: localhost:5000/idea-ui:v1.0.0
+          ports: [{ containerPort: 8080 }]
+          envFrom:
+            - configMapRef: { name: app-env }
+          readinessProbe: { httpGet: { path: /, port: 8080 }, initialDelaySeconds: 3 }
+          livenessProbe: { httpGet: { path: /, port: 8080 }, initialDelaySeconds: 5 }
+          resources:
+            requests: { cpu: "50m", memory: "64Mi" }
+            limits: { cpu: "200m", memory: "128Mi" }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: data-service
+  namespace: idea-validator
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0 }
+  selector:
+    matchLabels: { app: data-service }
+  template:
+    metadata:
+      labels: { app: data-service }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 1000 }
+      containers:
+        - name: data-service
+          image: localhost:5000/idea-data:v1.0.0
+          ports: [{ containerPort: 8000 }]
+          envFrom:
+            - configMapRef: { name: app-env }
+            - secretRef: { name: app-secrets }
+          readinessProbe: { httpGet: { path: /ready, port: 8000 }, initialDelaySeconds: 5 }
+          livenessProbe: { httpGet: { path: /health, port: 8000 }, initialDelaySeconds: 10 }
+          resources:
+            requests: { cpu: "100m", memory: "128Mi" }
+            limits: { cpu: "400m", memory: "256Mi" }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orchestrator
+  namespace: idea-validator
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0 }
+  selector:
+    matchLabels: { app: orchestrator }
+  template:
+    metadata:
+      labels: { app: orchestrator }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 1000 }
+      containers:
+        - name: orchestrator
+          image: localhost:5000/idea-orchestrator:v1.0.0
+          ports: [{ containerPort: 8000 }]
+          env: [{ name: CONFIG_DIR, value: /etc/verdict-config }]
+          envFrom: [{ configMapRef: { name: app-env } }]
+          volumeMounts: [{ name: cfg, mountPath: /etc/verdict-config }]
+          readinessProbe: { httpGet: { path: /ready, port: 8000 }, initialDelaySeconds: 5 }
+          livenessProbe: { httpGet: { path: /health, port: 8000 }, initialDelaySeconds: 10 }
+          resources:
+            requests: { cpu: "100m", memory: "128Mi" }
+            limits: { cpu: "500m", memory: "384Mi" }
+      volumes:
+        - name: cfg
+          configMap: { name: verdict-config }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tool-layer
+  namespace: idea-validator
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0 }
+  selector:
+    matchLabels: { app: tool-layer }
+  template:
+    metadata:
+      labels: { app: tool-layer }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 1000 }
+      containers:
+        - name: tool-layer
+          image: localhost:5000/idea-tools:v1.0.0
+          ports: [{ containerPort: 8000 }]
+          envFrom: [{ configMapRef: { name: app-env } }]
+          readinessProbe: { httpGet: { path: /ready, port: 8000 }, initialDelaySeconds: 3 }
+          livenessProbe: { httpGet: { path: /health, port: 8000 }, initialDelaySeconds: 5 }
+          resources:
+            requests: { cpu: "50m", memory: "96Mi" }
+            limits: { cpu: "300m", memory: "256Mi" }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: scouts
+  namespace: idea-validator
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: scouts }
+  template:
+    metadata:
+      labels: { app: scouts }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 1000 }
+      containers:
+        - name: scouts
+          image: localhost:5000/idea-scouts:v1.0.0
+          ports: [{ containerPort: 8000 }]
+          envFrom: [{ configMapRef: { name: app-env } }]
+          readinessProbe: { httpGet: { path: /ready, port: 8000 }, initialDelaySeconds: 3 }
+          livenessProbe: { httpGet: { path: /health, port: 8000 }, initialDelaySeconds: 5 }
+          resources:
+            requests: { cpu: "50m", memory: "96Mi" }
+            limits: { cpu: "250m", memory: "192Mi" }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kb
+  namespace: idea-validator
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: kb }
+  template:
+    metadata:
+      labels: { app: kb }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 1000 }
+      containers:
+        - name: kb
+          image: localhost:5000/idea-kb:v1.0.0
+          ports: [{ containerPort: 8000 }]
+          readinessProbe: { httpGet: { path: /ready, port: 8000 }, initialDelaySeconds: 5 }
+          livenessProbe: { httpGet: { path: /health, port: 8000 }, initialDelaySeconds: 10 }
+          resources:
+            requests: { cpu: "150m", memory: "256Mi" }
+            limits: { cpu: "600m", memory: "512Mi" }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: analyst
+  namespace: idea-validator
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: analyst }
+  template:
+    metadata:
+      labels: { app: analyst }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 1000 }
+      containers:
+        - name: analyst
+          image: localhost:5000/idea-analyst:v1.0.0
+          ports: [{ containerPort: 8000 }]
+          envFrom: [{ configMapRef: { name: app-env } }]
+          readinessProbe: { httpGet: { path: /ready, port: 8000 }, initialDelaySeconds: 3 }
+          livenessProbe: { httpGet: { path: /health, port: 8000 }, initialDelaySeconds: 5 }
+          resources:
+            requests: { cpu: "50m", memory: "96Mi" }
+            limits: { cpu: "300m", memory: "256Mi" }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ideation
+  namespace: idea-validator
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: ideation }
+  template:
+    metadata:
+      labels: { app: ideation }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 1000 }
+      containers:
+        - name: ideation
+          image: localhost:5000/idea-ideation:v1.0.0
+          ports: [{ containerPort: 8000 }]
+          env: [{ name: CONFIG_DIR, value: /etc/verdict-config }]
+          envFrom: [{ configMapRef: { name: app-env } }]
+          volumeMounts: [{ name: cfg, mountPath: /etc/verdict-config }]
+          readinessProbe: { httpGet: { path: /ready, port: 8000 }, initialDelaySeconds: 3 }
+          livenessProbe: { httpGet: { path: /health, port: 8000 }, initialDelaySeconds: 5 }
+          resources:
+            requests: { cpu: "100m", memory: "128Mi" }
+            limits: { cpu: "400m", memory: "256Mi" }
+      volumes:
+        - name: cfg
+          configMap: { name: verdict-config }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: validators
+  namespace: idea-validator
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: validators }
+  template:
+    metadata:
+      labels: { app: validators }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 1000 }
+      containers:
+        - name: validators
+          image: localhost:5000/idea-validators:v1.0.0
+          ports: [{ containerPort: 8000 }]
+          envFrom: [{ configMapRef: { name: app-env } }]
+          readinessProbe: { httpGet: { path: /ready, port: 8000 }, initialDelaySeconds: 3 }
+          livenessProbe: { httpGet: { path: /health, port: 8000 }, initialDelaySeconds: 5 }
+          resources:
+            requests: { cpu: "100m", memory: "128Mi" }
+            limits: { cpu: "400m", memory: "256Mi" }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: scorer
+  namespace: idea-validator
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: scorer }
+  template:
+    metadata:
+      labels: { app: scorer }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 1000 }
+      containers:
+        - name: scorer
+          image: localhost:5000/idea-scorer:v1.0.0
+          ports: [{ containerPort: 8000 }]
+          envFrom:
+            - configMapRef: { name: app-env }
+            - secretRef: { name: app-secrets }
+          volumeMounts:
+            - name: weights
+              mountPath: /app/models/weights
+          readinessProbe: { httpGet: { path: /ready, port: 8000 }, initialDelaySeconds: 5 }
+          livenessProbe: { httpGet: { path: /health, port: 8000 }, initialDelaySeconds: 10 }
+          resources:
+            requests: { cpu: "200m", memory: "256Mi" }
+            limits: { cpu: "1000m", memory: "1Gi" }
+      volumes:
+        - name: weights
+          persistentVolumeClaim: { claimName: model-weights-pvc }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: verdict
+  namespace: idea-validator
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0 }
+  selector:
+    matchLabels: { app: verdict }
+  template:
+    metadata:
+      labels: { app: verdict }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 1000 }
+      containers:
+        - name: verdict
+          image: localhost:5000/idea-verdict:v1.0.0
+          ports: [{ containerPort: 8000 }]
+          env: [{ name: CONFIG_DIR, value: /etc/verdict-config }]
+          volumeMounts: [{ name: cfg, mountPath: /etc/verdict-config }]
+          readinessProbe: { httpGet: { path: /ready, port: 8000 }, initialDelaySeconds: 3 }
+          livenessProbe: { httpGet: { path: /health, port: 8000 }, initialDelaySeconds: 5 }
+          resources:
+            requests: { cpu: "100m", memory: "128Mi" }
+            limits: { cpu: "500m", memory: "256Mi" }
+      volumes:
+        - name: cfg
+          configMap: { name: verdict-config }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: critic
+  namespace: idea-validator
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: critic }
+  template:
+    metadata:
+      labels: { app: critic }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 1000 }
+      containers:
+        - name: critic
+          image: localhost:5000/idea-critic:v1.0.0
+          ports: [{ containerPort: 8000 }]
+          readinessProbe: { httpGet: { path: /ready, port: 8000 }, initialDelaySeconds: 3 }
+          livenessProbe: { httpGet: { path: /health, port: 8000 }, initialDelaySeconds: 5 }
+          resources:
+            requests: { cpu: "50m", memory: "96Mi" }
+            limits: { cpu: "250m", memory: "192Mi" }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agentops
+  namespace: idea-validator
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: agentops }
+  template:
+    metadata:
+      labels: { app: agentops }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 1000 }
+      containers:
+        - name: agentops
+          image: localhost:5000/idea-agentops:v1.0.0
+          ports: [{ containerPort: 8000 }]
+          env: [{ name: TRACES_DIR, value: /app/traces }]
+          volumeMounts: [{ name: traces, mountPath: /app/traces }]
+          readinessProbe: { httpGet: { path: /ready, port: 8000 }, initialDelaySeconds: 3 }
+          livenessProbe: { httpGet: { path: /health, port: 8000 }, initialDelaySeconds: 5 }
+          resources:
+            requests: { cpu: "100m", memory: "128Mi" }
+            limits: { cpu: "400m", memory: "256Mi" }
+      volumes:
+        - name: traces
+          persistentVolumeClaim: { claimName: traces-pvc }

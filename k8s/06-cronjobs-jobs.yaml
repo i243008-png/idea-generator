@@ -1,0 +1,77 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: scout-hn
+  namespace: idea-validator
+spec:
+  schedule: "0 */6 * * *"
+  jobTemplate:
+    spec:
+      template:
+        metadata:
+          labels: { app: scouts }
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: scout
+              image: localhost:5000/idea-scouts:v1.0.0
+              command: ["python", "-m", "services.scouts.main", "--source", "hn"]
+              envFrom: [{ configMapRef: { name: app-env } }]
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: scout-github
+  namespace: idea-validator
+spec:
+  schedule: "15 */6 * * *"
+  jobTemplate:
+    spec:
+      template:
+        metadata:
+          labels: { app: scouts }
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: scout
+              image: localhost:5000/idea-scouts:v1.0.0
+              command: ["python", "-m", "services.scouts.main", "--source", "github"]
+              envFrom: [{ configMapRef: { name: app-env } }]
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: ingestion-freshness
+  namespace: idea-validator
+spec:
+  schedule: "45 */6 * * *"
+  jobTemplate:
+    spec:
+      template:
+        metadata:
+          labels: { app: kb }
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: ingest
+              image: localhost:5000/idea-kb:v1.0.0
+              command: ["python", "-m", "jobs.ingestion.ingest"]
+              envFrom: [{ configMapRef: { name: app-env } }]
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: eval-harness
+  namespace: idea-validator
+spec:
+  backoffLimit: 1
+  template:
+    metadata:
+      labels: { app: verdict }
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: eval
+          image: localhost:5000/idea-verdict:v1.0.0
+          command: ["python", "-m", "eval.verdicts.run_eval"]
+          envFrom: [{ configMapRef: { name: app-env } }]

@@ -1,0 +1,104 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ideavalidator
+    ports: ["5432:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./services/data/migrations/001_init.sql:/docker-entrypoint-initdb.d/001_init.sql:ro
+
+  redis:
+    image: redis:7.4-alpine
+    ports: ["6379:6379"]
+
+  data-service:
+    build: { context: ., dockerfile: services/data/Dockerfile }
+    environment:
+      POSTGRES_DSN: postgresql://postgres:${POSTGRES_PASSWORD:-postgres}@postgres:5432/ideavalidator
+      REDIS_URL: redis://redis:6379/0
+    depends_on: [postgres, redis]
+
+  tool-layer:
+    build: { context: ., dockerfile: services/tools/Dockerfile }
+
+  scouts:
+    build: { context: ., dockerfile: services/scouts/Dockerfile }
+    environment:
+      M5_TOOLS_URL: http://tool-layer:8000
+    depends_on: [tool-layer]
+
+  kb:
+    build: { context: ., dockerfile: services/kb/Dockerfile }
+
+  analyst:
+    build: { context: ., dockerfile: services/analyst/Dockerfile }
+    environment:
+      M6_KB_URL: http://kb:8000
+    depends_on: [kb]
+
+  critic:
+    build: { context: ., dockerfile: services/critic/Dockerfile }
+
+  ideation:
+    build: { context: ., dockerfile: services/ideation/Dockerfile }
+    environment:
+      M12_CRITIC_URL: http://critic:8000
+    depends_on: [critic]
+
+  scorer:
+    build: { context: ., dockerfile: services/scorer/Dockerfile }
+    environment:
+      HOSTED_LLM_BASE_URL: ${HOSTED_LLM_BASE_URL:-https://api.openai.com/v1}
+      HOSTED_LLM_API_KEY: ${HOSTED_LLM_API_KEY:-}
+
+  validators:
+    build: { context: ., dockerfile: services/validators/Dockerfile }
+    environment:
+      M10_SCORER_URL: http://scorer:8000
+    depends_on: [scorer]
+
+  verdict:
+    build: { context: ., dockerfile: services/verdict/Dockerfile }
+
+  agentops:
+    build: { context: ., dockerfile: services/agentops/Dockerfile }
+    volumes:
+      - traces_vol:/app/traces
+
+  orchestrator:
+    build: { context: ., dockerfile: services/orchestrator/Dockerfile }
+    environment:
+      M2_DATA_URL: http://data-service:8000
+      M4_SCOUTS_URL: http://scouts:8000
+      M6_KB_URL: http://kb:8000
+      M7_ANALYST_URL: http://analyst:8000
+      M8_IDEATION_URL: http://ideation:8000
+      M9_VALIDATORS_URL: http://validators:8000
+      M11_VERDICT_URL: http://verdict:8000
+      M12_CRITIC_URL: http://critic:8000
+      M13_AGENTICOPS_URL: http://agentops:8000
+    depends_on: [data-service, scouts, kb, analyst, ideation, validators, verdict, critic, agentops]
+
+  gateway:
+    build: { context: ., dockerfile: services/gateway/Dockerfile }
+    ports: ["8000:8000"]
+    environment:
+      JWT_SECRET: ${JWT_SECRET:-dev-secret-change-in-k8s}
+      M2_DATA_URL: http://data-service:8000
+      M3_ORCHESTRATOR_URL: http://orchestrator:8000
+      M13_AGENTICOPS_URL: http://agentops:8000
+    depends_on: [orchestrator]
+
+  ui:
+    build: { context: ., dockerfile: services/ui/Dockerfile }
+    ports: ["3000:8080"]
+    environment:
+      API_BASE_URL: http://localhost:8000
+    depends_on: [gateway]
+
+volumes:
+  pgdata:
+  traces_vol:

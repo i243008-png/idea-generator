@@ -1,0 +1,150 @@
+apiVersion: v1
+kind: Service
+metadata: { name: postgres, namespace: idea-validator }
+spec:
+  selector: { app: postgres }
+  ports: [{ port: 5432, targetPort: 5432 }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: redis, namespace: idea-validator }
+spec:
+  selector: { app: redis }
+  ports: [{ port: 6379, targetPort: 6379 }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: gateway, namespace: idea-validator }
+spec:
+  selector: { app: gateway }
+  ports: [{ port: 8000, targetPort: 8000 }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: ui, namespace: idea-validator }
+spec:
+  selector: { app: ui }
+  ports: [{ port: 8080, targetPort: 8080 }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: data-service, namespace: idea-validator }
+spec:
+  selector: { app: data-service }
+  ports: [{ port: 8000, targetPort: 8000 }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: orchestrator, namespace: idea-validator }
+spec:
+  selector: { app: orchestrator }
+  ports: [{ port: 8000, targetPort: 8000 }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: tool-layer, namespace: idea-validator }
+spec:
+  selector: { app: tool-layer }
+  ports: [{ port: 8000, targetPort: 8000 }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: scouts, namespace: idea-validator }
+spec:
+  selector: { app: scouts }
+  ports: [{ port: 8000, targetPort: 8000 }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: kb, namespace: idea-validator }
+spec:
+  selector: { app: kb }
+  ports: [{ port: 8000, targetPort: 8000 }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: analyst, namespace: idea-validator }
+spec:
+  selector: { app: analyst }
+  ports: [{ port: 8000, targetPort: 8000 }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: ideation, namespace: idea-validator }
+spec:
+  selector: { app: ideation }
+  ports: [{ port: 8000, targetPort: 8000 }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: validators, namespace: idea-validator }
+spec:
+  selector: { app: validators }
+  ports: [{ port: 8000, targetPort: 8000 }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: scorer, namespace: idea-validator }
+spec:
+  selector: { app: scorer }
+  ports: [{ port: 8000, targetPort: 8000 }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: verdict, namespace: idea-validator }
+spec:
+  selector: { app: verdict }
+  ports: [{ port: 8000, targetPort: 8000 }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: critic, namespace: idea-validator }
+spec:
+  selector: { app: critic }
+  ports: [{ port: 8000, targetPort: 8000 }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: agentops, namespace: idea-validator }
+spec:
+  selector: { app: agentops }
+  ports: [{ port: 8000, targetPort: 8000 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: idea-validator-ingress
+  namespace: idea-validator
+spec:
+  rules:
+    - host: idea-validator.local
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service: { name: gateway, port: { number: 8000 } }
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: ui, port: { number: 8080 } }
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: gateway-hpa
+  namespace: idea-validator
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: gateway
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
