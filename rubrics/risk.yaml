@@ -1,0 +1,25 @@
+dimension: risk
+version: 3
+scale: 0-5
+anchors:
+  5: "No legal, privacy, medical/financial compliance, safety, or single-platform API ban risks."
+  4: "Low risk; uses public data or official APIs with standard rate limits and no PII."
+  3: "Moderate operational or platform-dependency risk (e.g., relies on one third-party API or scraping policy)."
+  2: "Significant privacy, copyright, terms-of-service, or regulated-domain (HIPAA/PCI) exposure."
+  1: "Severe legal, safety, or ToS violation risk likely to block deployment or distribution."
+  0: "Hard legal/safety blocker (unauthorized scraping of private data, medical diagnosis, financial fraud risk)."
+features: [regulated_domain_flag, platform_dependency_flag, pii_exposure_flag]
+output_schema: [score, confidence, evidence_ids, reason]
+examples:
+  - input: "IDEA: Public GitHub issue triage recommender using official REST API. EVIDENCE: [card_gh60#c0]"
+    expected:
+      score: 4.5
+      confidence: 0.85
+      evidence_ids: ["card_gh60#c0"]
+      reason: "Uses public repository metadata via official API with no PII or regulatory blockers."
+  - input: "IDEA: Automated medical prescription advisor scraping patient forums. EVIDENCE: [card_rd61#c0]"
+    expected:
+      score: 0.5
+      confidence: 0.90
+      evidence_ids: ["card_rd61#c0"]
+      reason: "High clinical safety and HIPAA/privacy legal blocker."

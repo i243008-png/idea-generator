@@ -1,0 +1,25 @@
+[project]
+name = "idea-generator-go-nogo"
+version = "0.1.0"
+description = "CS4032 Semester Project: Multi-Agent Idea Generator with Go / No-Go Verdict Engine"
+requires-python = ">=3.12"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501", "B008"]
+
+[tool.mypy]
+python_version = "3.12"
+warn_return_any = true
+warn_unused_ignores = true
+ignore_missing_imports = true
+explicit_package_bases = true
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["services", "eval"]
+asyncio_mode = "auto"

@@ -1,0 +1,25 @@
+dimension: differentiation
+version: 3
+scale: 0-5
+anchors:
+  5: "Clear, defensible wedge or technical insight explicitly missing from every cited competitor."
+  4: "Strong differentiation in workflow, target persona, or data integration backed by gap complaints."
+  3: "Meaningful improvement or narrower focus compared to general-purpose incumbents."
+  2: "Minor UI or convenience tweak over existing products; easily copied."
+  1: "Nearly identical feature set to existing products with cosmetic changes only."
+  0: "Direct clone of an existing product for the exact same user with no stated difference."
+features: [gap_match_ratio, similarity_max, n_sources]
+output_schema: [score, confidence, evidence_ids, reason]
+examples:
+  - input: "IDEA: Offline-first RAG study tool citing lecture PDFs with local embeddings. EVIDENCE: [card_rd30#c0] [card_gh31#c1]"
+    expected:
+      score: 4.0
+      confidence: 0.80
+      evidence_ids: ["card_rd30#c0", "card_gh31#c1"]
+      reason: "Addresses privacy and zero-API-cost complaints absent in cloud SaaS note apps."
+  - input: "IDEA: Another Kanban to-do app for developers. EVIDENCE: [card_ph40#c0] [card_gh41#c0]"
+    expected:
+      score: 1.0
+      confidence: 0.85
+      evidence_ids: ["card_ph40#c0", "card_gh41#c0"]
+      reason: "Duplicates Linear, Trello, and GitHub Projects with no distinct wedge."

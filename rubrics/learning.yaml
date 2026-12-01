@@ -1,0 +1,25 @@
+dimension: learning
+version: 3
+scale: 0-5
+anchors:
+  5: "Directly builds high-signal skills aligned with student interests and yields a strong deployable portfolio artifact."
+  4: "High learning and portfolio value with modern architecture and measurable engineering outcomes."
+  3: "Solid practical project with moderate resume differentiation."
+  2: "Mostly boilerplate CRUD or repetitive configuration with limited skill growth."
+  1: "Trivial script or overused tutorial clone with weak CV impact."
+  0: "Zero learning value or misalignment with student goals."
+features: [interest_overlap, skill_stretch_score, portfolio_signal]
+output_schema: [score, confidence, evidence_ids, reason]
+examples:
+  - input: "IDEA: Distributed observability tracer with RAG root-cause search. PROFILE: goal=portfolio, interests=[devtools]. EVIDENCE: [card_hn70#c0]"
+    expected:
+      score: 4.5
+      confidence: 0.85
+      evidence_ids: ["card_hn70#c0"]
+      reason: "High engineering signal in systems and RAG aligned with student's devtools interest."
+  - input: "IDEA: Basic static HTML landing page generator. PROFILE: goal=portfolio. EVIDENCE: [card_ph71#c0]"
+    expected:
+      score: 1.5
+      confidence: 0.80
+      evidence_ids: ["card_ph71#c0"]
+      reason: "Too trivial to stand out in a software engineering portfolio."

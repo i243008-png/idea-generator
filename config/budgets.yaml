@@ -1,0 +1,15 @@
+# AgenticOps & Orchestrator Budget Configuration (ConfigMap)
+budgets:
+  default_run:
+    max_cost_usd: 0.50
+    max_steps: 40
+    max_pages: 25
+    max_tokens: 60000
+    deep_search_threshold_usd: 0.15
+  discover:
+    max_debate_rounds: 3
+    max_ideas_per_round: 6
+  validate:
+    scorer_timeout_seconds: 15
+    max_retries: 1
+    max_clarifying_questions: 2

@@ -1,0 +1,25 @@
+dimension: demand_pain
+version: 3
+scale: 0-5
+anchors:
+  5: "Five or more independent sources across 2+ platforms show the same strong, recurring problem with measurable growth in the last 6 months."
+  4: "Four independent sources across 2+ platforms describe recurring pain and active demand for a solution."
+  3: "Two or three sources show a real problem with moderate user complaints, though growth is flat or mixed."
+  2: "Two weak or niche mentions with limited urgency or unclear willingness to adopt."
+  1: "A single weak, old, or anecdotal mention of the problem."
+  0: "No evidence of user demand or recurring pain in the knowledge base."
+features: [n_sources, n_platforms, complaint_count, trend_growth]
+output_schema: [score, confidence, evidence_ids, reason]
+examples:
+  - input: "IDEA: Async code review helper for student teams. EVIDENCE: [card_hn01#c0] [card_gh02#c1] [card_rd03#c0] [card_hn04#c1] [card_ph05#c0]"
+    expected:
+      score: 4.5
+      confidence: 0.85
+      evidence_ids: ["card_hn01#c0", "card_gh02#c1", "card_rd03#c0", "card_hn04#c1"]
+      reason: "Recurring complaints on HN, GitHub, and Reddit about slow PR feedback in small teams."
+  - input: "IDEA: Niche COBOL formatter for hobbyists. EVIDENCE: [card_hn99#c0]"
+    expected:
+      score: 1.0
+      confidence: 0.45
+      evidence_ids: ["card_hn99#c0"]
+      reason: "Only one dated mention with minimal current demand."

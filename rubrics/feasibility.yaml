@@ -1,0 +1,25 @@
+dimension: feasibility
+version: 3
+scale: 0-5
+anchors:
+  5: "Fits comfortably within 60% of the student's available hours, matches existing skills, and runs on their compute tier."
+  4: "Fits within 85% of available hours with minimal new tooling to learn."
+  3: "Achievable within available hours if scope is kept tight; one moderate skill gap."
+  2: "Tight fit (90-110% of hours) or requires compute/skills beyond the student's current profile."
+  1: "Clearly exceeds available hours or requires enterprise integrations/paid GPU clusters unavailable to student."
+  0: "Impossible within the student's timeframe, team size, and compute constraints."
+features: [hours_ratio, skill_overlap_ratio, compute_match, team_size]
+output_schema: [score, confidence, evidence_ids, reason]
+examples:
+  - input: "IDEA: CLI dependency license auditor in Python. PROFILE: 240h total, python/docker, laptop. EVIDENCE: [card_gh50#c0]"
+    expected:
+      score: 4.5
+      confidence: 0.90
+      evidence_ids: ["card_gh50#c0"]
+      reason: "Matches Python skills, runs on laptop, and estimated 90h fits well inside 240h budget."
+  - input: "IDEA: Train a multimodal foundation model from scratch. PROFILE: 40h total, react, laptop. EVIDENCE: [card_hn51#c0]"
+    expected:
+      score: 0.5
+      confidence: 0.92
+      evidence_ids: ["card_hn51#c0"]
+      reason: "Requires massive GPU cluster and far exceeds 40 available hours."
