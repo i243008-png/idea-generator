@@ -1,0 +1,22 @@
+[
+  {"id": "q01", "query": "PrPulse async code review", "expected_name": "PrPulse", "niche": "devtools"},
+  {"id": "q02", "query": "SchemaDiff zero-downtime Postgres migration", "expected_name": "SchemaDiff", "niche": "devtools"},
+  {"id": "q03", "query": "FlakeHunt CI test flakiness", "expected_name": "FlakeHunt", "niche": "devtools"},
+  {"id": "q04", "query": "TraceLite OpenTelemetry span viewer", "expected_name": "TraceLite", "niche": "devtools"},
+  {"id": "q05", "query": "DepAudit offline license CVE scanner", "expected_name": "DepAudit", "niche": "devtools"},
+  {"id": "q06", "query": "LectureRAG offline PDF slide tutor", "expected_name": "LectureRAG", "niche": "education"},
+  {"id": "q07", "query": "LabCheck grading rubric CS submissions", "expected_name": "LabCheck", "niche": "education"},
+  {"id": "q08", "query": "PeerCode peer review semester group projects", "expected_name": "PeerCode", "niche": "education"},
+  {"id": "q09", "query": "VivaPrep architecture oral defense", "expected_name": "VivaPrep", "niche": "education"},
+  {"id": "q10", "query": "PromptGate regression test system prompts", "expected_name": "PromptGate", "niche": "ai_ops"},
+  {"id": "q11", "query": "TokenGuard spend capper loop breaker agents", "expected_name": "TokenGuard", "niche": "ai_ops"},
+  {"id": "q12", "query": "RagEval hybrid retrieval recall@5", "expected_name": "RagEval", "niche": "ai_ops"},
+  {"id": "q13", "query": "InjectShield untrusted text sanitizer", "expected_name": "InjectShield", "niche": "ai_ops"},
+  {"id": "q14", "query": "NetPolSim Kubernetes NetworkPolicy egress", "expected_name": "NetPolSim", "niche": "security"},
+  {"id": "q15", "query": "SecretScan pre-commit API key leak", "expected_name": "SecretScan", "niche": "security"},
+  {"id": "q16", "query": "JsonlClean deduplicator LLM datasets", "expected_name": "JsonlClean", "niche": "data_eng"},
+  {"id": "q17", "query": "VectorDiff embedding drift monitor", "expected_name": "VectorDiff", "niche": "data_eng"},
+  {"id": "q18", "query": "WattPrint Docker container energy carbon", "expected_name": "WattPrint", "niche": "climate"},
+  {"id": "q19", "query": "FocusBoard Kanban Pomodoro board", "expected_name": "FocusBoard", "niche": "productivity"},
+  {"id": "q20", "query": "LicenseFit open-source GPL compatibility", "expected_name": "LicenseFit", "niche": "legaltech"}
+]
