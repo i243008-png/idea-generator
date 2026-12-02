@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from schemas.models import EvidenceItem, IdeaCard, utc_now_iso
+from services.common.card_quality import filter_quality_cards
 
 TOKEN_RE = re.compile(r"[a-z0-9_]+")
 
@@ -72,8 +73,9 @@ class HybridKnowledgeBase:
     def ingest_cards(self, cards: list[IdeaCard], run_source: str = "manual") -> dict[str, int]:
         """Idempotent ingestion: deduplicates by card_id and URL."""
         added = 0
-        dropped = 0
-        for card in cards:
+        quality_cards = filter_quality_cards(cards)
+        dropped = len(cards) - len(quality_cards)
+        for card in quality_cards:
             norm_url = card.url.strip().lower()
             if card.id in self.cards or norm_url in self.url_index:
                 dropped += 1

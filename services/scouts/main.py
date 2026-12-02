@@ -14,10 +14,14 @@ import httpx
 from pydantic import BaseModel
 
 from schemas.models import IdeaCard, IdeaStage, utc_now_iso
+from services.common.card_quality import filter_quality_cards
 from services.common.service_app import create_service_app
 
 M5_TOOLS_URL = os.getenv("M5_TOOLS_URL", "http://tool-layer:8000").rstrip("/")
-SNAPSHOT_PATH = Path(__file__).resolve().parents[2] / "data" / "snapshots" / "seed_cards.jsonl"
+SNAPSHOT_DIR = Path(__file__).resolve().parents[2] / "data" / "snapshots"
+REAL_SNAPSHOT = SNAPSHOT_DIR / "real_cards.jsonl"
+SEED_SNAPSHOT = SNAPSHOT_DIR / "seed_cards.jsonl"
+SNAPSHOT_PATH = REAL_SNAPSHOT if REAL_SNAPSHOT.exists() else SEED_SNAPSHOT
 
 app, metrics, logger = create_service_app(
     service_name="scouts",
@@ -27,7 +31,7 @@ app, metrics, logger = create_service_app(
 
 
 class ScoutRequest(BaseModel):
-    source: str = "all"  # hn | github | reddit | all
+    source: str = "all"  # hn | github | reddit | producthunt | all
     query: str = "developer tools"
     limit: int = 10
 
@@ -120,11 +124,59 @@ def _normalize_reddit(children: list[dict[str, Any]], query: str) -> list[IdeaCa
     return cards
 
 
-async def _fetch_via_m5(url: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
+def _normalize_producthunt(nodes: list[dict[str, Any]]) -> list[IdeaCard]:
+    cards: list[IdeaCard] = []
+    for post in nodes:
+        name = (post.get("name") or "").strip()
+        url = (post.get("url") or "").strip()
+        if not name or not url:
+            continue
+        tagline = (post.get("tagline") or "").strip()
+        description = (post.get("description") or "").strip()
+        topics = post.get("topics") or {}
+        topic_nodes = topics.get("nodes", []) if isinstance(topics, dict) else []
+        topic_tags = [
+            topic["name"].strip().lower().replace(" ", "_")
+            for topic in topic_nodes
+            if isinstance(topic, dict) and topic.get("name", "").strip()
+        ]
+        cards.append(
+            IdeaCard(
+                id=_card_id("ph", str(post.get("id") or url)),
+                name=name[:90],
+                summary=(tagline if len(tagline) >= 20 else description)[:220],
+                problem=description[:240],
+                customer="Product Hunt community",
+                niche_tags=[*topic_tags[:4], "producthunt"],
+                stage=IdeaStage.LAUNCHED,
+                source="producthunt",
+                url=url,
+                published_at=(post.get("createdAt") or utc_now_iso())[:10],
+                text=f"{name}. {tagline}. {description}".strip(),
+            )
+        )
+    return cards
+
+
+async def _fetch_via_m5(
+    url: str,
+    params: dict[str, Any] | None = None,
+    *,
+    method: str = "GET",
+    headers: dict[str, str] | None = None,
+    body: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     async with httpx.AsyncClient(timeout=12.0) as client:
         resp = await client.post(
             f"{M5_TOOLS_URL}/fetch",
-            json={"url": url, "params": params or {}, "respect_robots": True},
+            json={
+                "url": url,
+                "method": method,
+                "params": params or {},
+                "headers": headers or {},
+                "body": body,
+                "respect_robots": True,
+            },
         )
         resp.raise_for_status()
         return dict(resp.json())
@@ -138,20 +190,44 @@ async def scout_source(source: str, query: str, limit: int = 10) -> tuple[list[I
                 "https://hn.algolia.com/api/v1/search",
                 {"query": query, "tags": "story", "hitsPerPage": limit},
             )
-            return _normalize_hn(res.get("data", {}).get("hits", []), query), None
+            return filter_quality_cards(_normalize_hn(res.get("data", {}).get("hits", []), query)), None
         if source == "github":
             res = await _fetch_via_m5(
                 "https://api.github.com/search/repositories",
                 {"q": query, "sort": "stars", "per_page": limit},
             )
-            return _normalize_github(res.get("data", {}).get("items", []), query), None
+            return filter_quality_cards(
+                _normalize_github(res.get("data", {}).get("items", []), query)
+            ), None
         if source == "reddit":
             res = await _fetch_via_m5(
                 "https://www.reddit.com/r/SideProject/search.json",
                 {"q": query, "restrict_sr": 1, "limit": limit},
             )
             children = res.get("data", {}).get("data", {}).get("children", [])
-            return _normalize_reddit(children, query), None
+            return filter_quality_cards(_normalize_reddit(children, query)), None
+        if source == "producthunt":
+            token = os.getenv("PRODUCTHUNT_TOKEN", "").strip()
+            if not token:
+                return [], "PRODUCTHUNT_TOKEN is not configured"
+            topic = query.strip().lower().replace(" ", "-") or None
+            payload = {
+                "query": (
+                    "query ScoutPosts($limit: Int!, $topic: String) { "
+                    "posts(first: $limit, order: NEWEST, topic: $topic) { "
+                    "nodes { id name tagline description url createdAt "
+                    "topics(first: 5) { nodes { name } } } } }"
+                ),
+                "variables": {"limit": min(max(limit, 1), 20), "topic": topic},
+            }
+            res = await _fetch_via_m5(
+                "https://api.producthunt.com/v2/api/graphql",
+                method="POST",
+                headers={"Authorization": f"Bearer {token}"},
+                body=payload,
+            )
+            nodes = res.get("data", {}).get("posts", {}).get("nodes", [])
+            return filter_quality_cards(_normalize_producthunt(nodes)), None
         return [], f"Unknown source '{source}'"
     except Exception as exc:
         metrics.inc(f"scout_{source}_errors_total")
@@ -161,6 +237,12 @@ async def scout_source(source: str, query: str, limit: int = 10) -> tuple[list[I
 @app.post("/scout")
 async def run_scout(req: ScoutRequest) -> dict[str, Any]:
     sources = ["hn", "github", "reddit"] if req.source == "all" else [req.source]
+    skipped_sources: list[str] = []
+    if req.source == "all":
+        if os.getenv("PRODUCTHUNT_TOKEN", "").strip():
+            sources.append("producthunt")
+        else:
+            skipped_sources.append("producthunt (PRODUCTHUNT_TOKEN is not configured)")
     all_cards: list[IdeaCard] = []
     errors: dict[str, str] = {}
 
@@ -191,13 +273,16 @@ async def run_scout(req: ScoutRequest) -> dict[str, Any]:
         "cards": [c.model_dump() for c in all_cards],
         "count": len(all_cards),
         "errors": errors,
+        "skipped_sources": skipped_sources,
         "used_snapshot_fallback": used_snapshot,
     }
 
 
 def cli() -> None:
     parser = argparse.ArgumentParser(description="M4 Scheduled Scout Runner")
-    parser.add_argument("--source", default="hn", choices=["hn", "github", "reddit", "all"])
+    parser.add_argument(
+        "--source", default="hn", choices=["hn", "github", "reddit", "producthunt", "all"]
+    )
     parser.add_argument("--query", default="developer tools")
     parser.add_argument("--limit", type=int, default=20)
     args = parser.parse_args()

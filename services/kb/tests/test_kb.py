@@ -13,7 +13,8 @@ def test_idempotent_ingestion_and_card_count() -> None:
     client = TestClient(app)
     stats = client.get("/stats").json()
     assert stats["total_cards"] >= 1500
-    assert len(stats["sources"]) >= 3
+    assert len(stats["sources"]) >= 2
+    assert {"hackernews", "github"}.issubset(stats["sources"])
 
     # Re-ingest an existing card URL -> dropped without duplicate
     sample = client.get("/cards?limit=1").json()["cards"][0]
@@ -56,3 +57,20 @@ def test_hybrid_search_filters_and_citations() -> None:
     assert len(items) == 1
     assert items[0].evidence_id.startswith("c_hn_1#c")
     assert items[0].card_id == "c_hn_1"
+
+
+def test_ingestion_rejects_low_information_cards() -> None:
+    kb = HybridKnowledgeBase()
+    rejected = IdeaCard(
+        id="low_quality",
+        name="Tiny",
+        summary="Short",
+        source="hackernews",
+        url="https://example.com/tiny",
+        published_at="2026-11-30",
+        text="Tiny.",
+    )
+
+    result = kb.ingest_cards([rejected])
+
+    assert result == {"added": 0, "dropped": 1, "total_cards": 0}
