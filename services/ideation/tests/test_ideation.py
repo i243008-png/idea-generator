@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
@@ -9,7 +10,7 @@ from unittest.mock import AsyncMock, patch
 from fastapi.testclient import TestClient
 
 from schemas.models import EvidenceItem, StudentProfile
-from services.ideation.main import app
+from services.ideation.main import DiscoverIdeasRequest, _ideate_from_evidence, app
 
 
 def test_skeptic_drops_saturated_idea_with_evidence() -> None:
@@ -90,36 +91,84 @@ def test_skeptic_drops_saturated_idea_with_evidence() -> None:
         )
     assert resp.status_code == 200
     body = resp.json()
+    assert "status" not in body
     dropped_titles = [d["title"] for d in body["dropped"]]
     assert any("Kanban" in t for t in dropped_titles)
     assert len(body["survivors"]) >= 1
     assert all(s["gap_evidence_ids"] for s in body["survivors"])
 
 
-def test_ideator_returns_no_ungrounded_fallback_without_matching_evidence() -> None:
-    client = TestClient(app)
-    response = client.post(
-        "/discover",
-        json={
-            "profile": StudentProfile(
-                user_id="u2",
-                skills=["python"],
-                hours_per_week=10,
-                weeks_available=8,
-                team_size=1,
-            ).model_dump(),
-            "niche_wish": "education",
-            "gaps": [
-                {
-                    "niche": "education",
-                    "description": "A reported course planning issue",
-                    "evidence_ids": ["missing-card#c0"],
-                }
-            ],
-            "evidence_pool": [],
-        },
+def test_ideator_returns_no_ideas_without_matching_evidence() -> None:
+    req = DiscoverIdeasRequest(
+        profile=StudentProfile(
+            user_id="u2",
+            skills=["python"],
+            hours_per_week=10,
+            weeks_available=8,
+            team_size=1,
+        ),
+        niche_wish="education",
+        gaps=[
+            {
+                "niche": "education",
+                "description": "A reported course planning issue",
+                "evidence_ids": ["missing-card#c0"],
+            }
+        ],
+        evidence_pool=[],
     )
 
-    assert response.status_code == 200
-    assert response.json()["status"] == "insufficient_evidence"
-    assert response.json()["survivors"] == []
+    ideas = asyncio.run(_ideate_from_evidence(req))
+
+    assert ideas == []
+
+
+def test_skill_match_is_fraction_of_idea_skills_the_student_has() -> None:
+    evidence = EvidenceItem(
+        evidence_id="card_dev#c0",
+        card_id="card_dev",
+        quote="PR reviews stall in distributed teams",
+        source="hackernews",
+        url="https://example.com/dev",
+    )
+    req = DiscoverIdeasRequest(
+        profile=StudentProfile(
+            user_id="u3",
+            skills=["python", "react", "docker"],
+            hours_per_week=10,
+            weeks_available=8,
+            team_size=1,
+        ),
+        gaps=[
+            {
+                "niche": "devtools",
+                "description": "PR reviews stall",
+                "evidence_ids": [evidence.evidence_id],
+            }
+        ],
+        evidence_pool=[evidence],
+    )
+
+    async def offline_ideator(**_kwargs):
+        return SimpleNamespace(
+            content=json.dumps(
+                {
+                    "ideas": [
+                        {
+                            "title": "PR review helper",
+                            "niche": "devtools",
+                            "description": "A prototype for stalled PR reviews.",
+                            "estimated_hours": 30,
+                            "required_skills": ["python", "java"],
+                            "evidence_ids": [evidence.evidence_id],
+                        }
+                    ]
+                }
+            )
+        )
+
+    with patch("services.ideation.main.llm_client.chat_json", side_effect=offline_ideator):
+        ideas = asyncio.run(_ideate_from_evidence(req))
+
+    assert ideas[0]["required_skills"] == ["python"]
+    assert ideas[0]["skill_match"] == 0.5

@@ -166,13 +166,10 @@ async def _ideate_from_evidence(req: DiscoverIdeasRequest) -> list[dict[str, Any
         required_skills = raw.get("required_skills", [])
         if not isinstance(required_skills, list):
             required_skills = []
-        skills = list(
-            dict.fromkeys(
-                profile_skills[skill.casefold()]
-                for skill in required_skills
-                if isinstance(skill, str) and skill.casefold() in profile_skills
-            )
+        requested_skills = list(
+            dict.fromkeys(skill.casefold() for skill in required_skills if isinstance(skill, str))
         )
+        skills = [profile_skills[skill] for skill in requested_skills if skill in profile_skills]
         ideas.append(
             {
                 "idea_id": f"gen_{len(ideas) + 1}",
@@ -180,7 +177,7 @@ async def _ideate_from_evidence(req: DiscoverIdeasRequest) -> list[dict[str, Any
                 "niche": niche,
                 "description": description[:1000],
                 "estimated_hours": estimated_hours,
-                "skill_match": round(len(skills) / max(1, len(profile_skills)), 2),
+                "skill_match": round(len(skills) / max(1, len(requested_skills)), 2),
                 "required_skills": skills,
                 "gap_evidence_ids": evidence_ids,
                 "complaints": [
@@ -314,13 +311,6 @@ async def generate_and_debate(req: DiscoverIdeasRequest) -> dict[str, Any]:
     )
 
     return {
-        "status": (
-            "completed"
-            if survivors
-            else "no_survivors"
-            if dropped
-            else "insufficient_evidence"
-        ),
         "survivors": survivors[: req.max_ideas],
         "dropped": dropped,
         "debate_rounds": min(max_rounds, len({d["round"] for d in debate_log}) or 1),
