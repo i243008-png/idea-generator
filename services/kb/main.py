@@ -12,7 +12,10 @@ from schemas.models import EvidenceItem, IdeaCard
 from services.common.service_app import create_service_app
 from services.kb.engine import HybridKnowledgeBase
 
-DEFAULT_SNAPSHOT = Path(__file__).resolve().parents[2] / "data" / "snapshots" / "seed_cards.jsonl"
+SNAPSHOT_DIR = Path(__file__).resolve().parents[2] / "data" / "snapshots"
+REAL_SNAPSHOT = SNAPSHOT_DIR / "real_cards.jsonl"
+SEED_SNAPSHOT = SNAPSHOT_DIR / "seed_cards.jsonl"
+DEFAULT_SNAPSHOT = REAL_SNAPSHOT if REAL_SNAPSHOT.exists() else SEED_SNAPSHOT
 SNAPSHOT_FILE = Path(os.getenv("KB_SNAPSHOT_PATH", str(DEFAULT_SNAPSHOT)))
 
 kb = HybridKnowledgeBase(SNAPSHOT_FILE if SNAPSHOT_FILE.exists() else None)

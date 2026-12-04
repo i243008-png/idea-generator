@@ -12,7 +12,7 @@ BASELINE_RECALL_AT_5 = 0.75
 
 def compute_recall_at_5(mode: str = "hybrid") -> tuple[float, int, int]:
     root = Path(__file__).resolve().parents[2]
-    kb = HybridKnowledgeBase(root / "data" / "snapshots" / "seed_cards.jsonl")
+    kb = HybridKnowledgeBase(root / "data" / "snapshots" / "real_cards.jsonl")
     queries = json.loads((root / "eval" / "retrieval" / "queries_20.json").read_text(encoding="utf-8"))
 
     hits = 0
