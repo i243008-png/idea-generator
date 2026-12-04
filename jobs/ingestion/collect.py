@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 
+from services.common.card_quality import normalize_url
 from services.scouts.main import filter_quality_cards, scout_source
 
 OUT = Path(__file__).resolve().parents[2] / "data" / "snapshots" / "real_cards.jsonl"
@@ -22,7 +23,7 @@ PRODUCTHUNT_TOPICS = ["developer-tools", "education", "artificial-intelligence"]
 
 
 def _url_key(url: str) -> str:
-    return url.strip().rstrip("/").lower()
+    return normalize_url(url)
 
 
 def load_urls(path: Path) -> set[str]:

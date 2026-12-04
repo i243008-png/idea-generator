@@ -54,7 +54,7 @@ def _normalize_hn(hits: list[dict[str, Any]], query: str) -> list[IdeaCard]:
             IdeaCard(
                 id=_card_id("hn", url),
                 name=title[:90],
-                summary=title[:220],
+                summary=(text if text.strip() != title else title)[:220],
                 problem=text[:240],
                 customer="developers and technical builders",
                 niche_tags=[query.lower().replace(" ", "_"), "hackernews"],

@@ -74,3 +74,28 @@ def test_ingestion_rejects_low_information_cards() -> None:
     result = kb.ingest_cards([rejected])
 
     assert result == {"added": 0, "dropped": 1, "total_cards": 0}
+
+
+def test_ingestion_deduplicates_normalized_urls_across_calls() -> None:
+    kb = HybridKnowledgeBase()
+    card = IdeaCard(
+        id="canonical_url_1",
+        name="Useful Product",
+        summary="A detailed summary that explains a useful product task.",
+        source="github",
+        url="https://example.com/product",
+        published_at="2026-11-30",
+        text="A detailed product card with enough context for hybrid retrieval.",
+    )
+    duplicate = card.model_copy(
+        update={
+            "id": "canonical_url_2",
+            "url": "http://www.example.com/product/?utm_source=feed#launch",
+        }
+    )
+
+    first = kb.ingest_cards([card])
+    second = kb.ingest_cards([duplicate])
+
+    assert first == {"added": 1, "dropped": 0, "total_cards": 1}
+    assert second == {"added": 0, "dropped": 1, "total_cards": 1}

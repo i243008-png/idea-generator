@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from schemas.models import EvidenceItem, IdeaCard, utc_now_iso
-from services.common.card_quality import filter_quality_cards
+from services.common.card_quality import filter_quality_cards, normalize_url
 
 TOKEN_RE = re.compile(r"[a-z0-9_]+")
 
@@ -76,7 +76,7 @@ class HybridKnowledgeBase:
         quality_cards = filter_quality_cards(cards)
         dropped = len(cards) - len(quality_cards)
         for card in quality_cards:
-            norm_url = card.url.strip().lower()
+            norm_url = normalize_url(card.url)
             if card.id in self.cards or norm_url in self.url_index:
                 dropped += 1
                 continue
