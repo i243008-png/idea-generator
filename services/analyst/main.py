@@ -57,13 +57,14 @@ def analyze_niches(cards: list[IdeaCard], niche_filter: str | None = None) -> di
                 evidence_ids.append(f"{c.id}#c0")
 
         sorted_months = sorted(monthly.keys())
+        mention_counts = [monthly[month] for month in sorted_months]
         series = [{"month": m, "mentions": monthly[m]} for m in sorted_months]
 
         # Compute linear slope over second half vs first half of months
         if len(series) >= 2:
             mid = len(series) // 2
-            first_half = sum(x["mentions"] for x in series[:mid]) / max(1, mid)
-            second_half = sum(x["mentions"] for x in series[mid:]) / max(1, len(series) - mid)
+            first_half = sum(mention_counts[:mid]) / max(1, mid)
+            second_half = sum(mention_counts[mid:]) / max(1, len(mention_counts) - mid)
             slope = round((second_half - first_half) / max(1.0, first_half), 3)
         else:
             slope = 0.0
