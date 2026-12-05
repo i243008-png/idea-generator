@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { VerdictCard } from "../components/VerdictCard";
 import { VerdictResult } from "../types";
 
@@ -70,7 +70,7 @@ const baseVerdict: VerdictResult = {
 };
 
 describe("VerdictCard", () => {
-  it("renders verdict, stability, evidence chips, and triggers what-if", () => {
+  it("renders verdict, stability, evidence chips, and triggers what-if", async () => {
     const onWhatIf = vi.fn().mockResolvedValue(undefined);
     render(<VerdictCard title="SchemaDiff" verdict={baseVerdict} onApplyWhatIf={onWhatIf} />);
 
@@ -80,7 +80,7 @@ describe("VerdictCard", () => {
     expect(screen.getByText("[card_1#c0]")).toBeInTheDocument();
 
     fireEvent.click(screen.getByText(/Apply → Compute v2/));
-    expect(onWhatIf).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(onWhatIf).toHaveBeenCalledTimes(1));
   });
 
   it("renders INSUFFICIENT_EVIDENCE missing details without guessing", () => {

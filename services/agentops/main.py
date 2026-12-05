@@ -4,19 +4,28 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from collections import Counter, defaultdict
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from fastapi import HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from schemas.models import TraceRecord, utc_now_iso
-from services.common.config import load_all_rubrics, load_budgets_config, load_verdict_config
+from services.common.config import (
+    load_all_rubrics,
+    load_budgets_config,
+    load_prompt_registry,
+    load_verdict_config,
+)
 from services.common.service_app import create_service_app
 
 TRACES_DIR = Path(os.getenv("TRACES_DIR", str(Path(__file__).resolve().parents[2] / "traces")))
 TRACES_DIR.mkdir(parents=True, exist_ok=True)
+DRIFT_FILE = TRACES_DIR / "drift_reports.jsonl"
+RUN_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
 
 app, metrics, logger = create_service_app(
     service_name="agentops",
@@ -25,14 +34,28 @@ app, metrics, logger = create_service_app(
 )
 
 _run_traces: dict[str, list[dict[str, Any]]] = defaultdict(list)
-_drift_reports: list[dict[str, Any]] = []
+def _read_drift_reports() -> list[dict[str, Any]]:
+    if not DRIFT_FILE.exists():
+        return []
+    reports: list[dict[str, Any]] = []
+    for line in DRIFT_FILE.read_text(encoding="utf-8").splitlines():
+        try:
+            item = json.loads(line)
+            if isinstance(item, dict):
+                reports.append(item)
+        except json.JSONDecodeError:
+            continue
+    return reports
+
+
+_drift_reports = _read_drift_reports()
 _verdict_history: list[str] = []
 _op_counters: Counter[str] = Counter()
 
 
 class DriftInput(BaseModel):
     kb_stats: dict[str, Any]
-    verdicts: list[str] = []
+    verdicts: list[str] = Field(default_factory=list)
 
 
 class EventCounterBody(BaseModel):
@@ -43,9 +66,11 @@ class EventCounterBody(BaseModel):
 
 @app.post("/trace")
 def write_trace(record: TraceRecord) -> dict[str, Any]:
+    if not RUN_ID_PATTERN.fullmatch(record.run_id):
+        raise HTTPException(status_code=422, detail="Invalid run id format")
     payload = record.model_dump()
     _run_traces[record.run_id].append(payload)
-    trace_file = TRACES_DIR / f"{record.run_id}.jsonl"
+    trace_file = _trace_path(record.run_id)
     with trace_file.open("a", encoding="utf-8") as f:
         f.write(json.dumps(payload) + "\n")
     # Emit structured JSON line to stdout as required by Guide Figure 3
@@ -58,30 +83,64 @@ def write_trace(record: TraceRecord) -> dict[str, Any]:
     return {"status": "recorded", "run_id": record.run_id, "step_id": record.step_id}
 
 
+def _trace_path(run_id: str) -> Path:
+    if not RUN_ID_PATTERN.fullmatch(run_id):
+        raise HTTPException(status_code=422, detail="Invalid run id format")
+    return TRACES_DIR / f"{run_id}.jsonl"
+
+
+def _read_trace_file(path: Path) -> list[dict[str, Any]]:
+    records: list[dict[str, Any]] = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            row = json.loads(line)
+            row.setdefault("tokens_basis", "unmeasured")
+            row.setdefault("cost_basis", "unmeasured")
+            row.setdefault("latency_basis", "unmeasured")
+            records.append(row)
+    return records
+
+
+def _load_all_traces() -> dict[str, list[dict[str, Any]]]:
+    for path in TRACES_DIR.glob("*.jsonl"):
+        run_id = path.stem
+        if run_id == DRIFT_FILE.stem or not RUN_ID_PATTERN.fullmatch(run_id):
+            continue
+        try:
+            _run_traces[run_id] = _read_trace_file(path)
+        except (OSError, json.JSONDecodeError):
+            continue
+    return _run_traces
+
+
 @app.get("/runs/{run_id}/trace")
 def get_run_trace(run_id: str) -> dict[str, Any]:
     records = _run_traces.get(run_id)
     if records is None or len(records) == 0:
-        trace_file = TRACES_DIR / f"{run_id}.jsonl"
+        trace_file = _trace_path(run_id)
         if trace_file.exists():
-            records = [
-                json.loads(line)
-                for line in trace_file.read_text(encoding="utf-8").splitlines()
-                if line.strip()
-            ]
+            records = _read_trace_file(trace_file)
             _run_traces[run_id] = records
     if not records:
         raise HTTPException(status_code=404, detail="Trace not found")
 
-    total_cost = round(sum(float(r.get("cost_usd", 0.0)) for r in records), 6)
-    total_latency = sum(int(r.get("latency_ms", 0)) for r in records)
-    total_tokens = sum(int(r.get("tokens_in", 0)) + int(r.get("tokens_out", 0)) for r in records)
+    cost_records = [r for r in records if r.get("cost_basis") in {"estimated", "measured"}]
+    latency_records = [r for r in records if r.get("latency_basis") == "measured"]
+    token_records = [r for r in records if r.get("tokens_basis") == "measured"]
+    total_cost = round(sum(float(r.get("cost_usd", 0.0)) for r in cost_records), 6)
+    total_latency = sum(int(r.get("latency_ms") or 0) for r in latency_records)
+    total_tokens = sum(
+        int(r.get("tokens_in", 0)) + int(r.get("tokens_out", 0)) for r in token_records
+    )
     return {
         "run_id": run_id,
         "step_count": len(records),
         "total_cost_usd": total_cost,
         "total_latency_ms": total_latency,
         "total_tokens": total_tokens,
+        "cost_measurement": "estimated_or_measured" if cost_records else "unmeasured",
+        "latency_measurement": "measured" if latency_records else "unmeasured",
+        "token_measurement": "measured" if token_records else "unmeasured",
         "records": records,
     }
 
@@ -131,6 +190,9 @@ def get_registry() -> dict[str, Any]:
         "engine_version": v_cfg["engine_version"],
         "rubrics_version": v_cfg["rubrics_version"],
         "profile_weights_version": v_cfg["profile_weights_version"],
+        "prompt_version": load_prompt_registry()["prompt_version"],
+        "prompt_registry": load_prompt_registry()["prompt_registry"],
+        "prompt_templates": load_prompt_registry()["prompt_templates"],
         "rubrics": {k: {"version": v["version"], "features": v["features"]} for k, v in rubrics.items()},
         "budgets": b_cfg["budgets"],
     }
@@ -145,13 +207,42 @@ def compute_drift_report(body: DriftInput) -> dict[str, Any]:
     verdicts = body.verdicts or _verdict_history
     v_dist = dict(Counter(verdicts))
 
-    # Compare verdict distribution against previous drift baseline if available
+    # Compare the full verdict distribution using total variation distance.
     prev = _drift_reports[-1] if _drift_reports else None
-    shift_alert = False
-    if prev and prev.get("verdict_distribution") and v_dist:
-        prev_go = prev["verdict_distribution"].get("GO", 0) / max(1, sum(prev["verdict_distribution"].values()))
-        curr_go = v_dist.get("GO", 0) / max(1, sum(v_dist.values()))
-        shift_alert = abs(curr_go - prev_go) > 0.25
+    shift_threshold = float(os.getenv("AGENTOPS_VERDICT_SHIFT_THRESHOLD", "0.25"))
+    previous_dist = prev.get("verdict_distribution", {}) if prev else {}
+    shift_distance: float | None = None
+    if previous_dist and v_dist:
+        previous_total = max(1, sum(previous_dist.values()))
+        current_total = max(1, sum(v_dist.values()))
+        labels = set(previous_dist) | set(v_dist)
+        shift_distance = round(
+            0.5
+            * sum(
+                abs(previous_dist.get(label, 0) / previous_total - v_dist.get(label, 0) / current_total)
+                for label in labels
+            ),
+            4,
+        )
+    shift_alert = shift_distance is not None and shift_distance > shift_threshold
+
+    fetched_at = stats.get("latest_fetched_at") or stats.get("latest_ingested_at")
+    freshness: dict[str, Any] = {"latest_fetched_at": fetched_at, "age_hours": None, "status": "unknown"}
+    if fetched_at:
+        try:
+            fetched = datetime.fromisoformat(str(fetched_at).replace("Z", "+00:00"))
+            if fetched.tzinfo is None:
+                fetched = fetched.replace(tzinfo=UTC)
+            age_hours = max(0.0, (datetime.now(UTC) - fetched.astimezone(UTC)).total_seconds() / 3600)
+            max_age_hours = float(os.getenv("AGENTOPS_MAX_DATA_AGE_HOURS", "168"))
+            freshness = {
+                "latest_fetched_at": fetched_at,
+                "age_hours": round(age_hours, 2),
+                "max_age_hours": max_age_hours,
+                "status": "stale" if age_hours > max_age_hours else "fresh",
+            }
+        except (TypeError, ValueError):
+            freshness["status"] = "invalid_timestamp"
 
     report = {
         "report_id": f"drift_{len(_drift_reports) + 1}",
@@ -162,11 +253,21 @@ def compute_drift_report(body: DriftInput) -> dict[str, Any]:
         "niche_coverage_count": len(niches),
         "niches": niches,
         "latest_published_at": stats.get("latest_published_at"),
+        "freshness": freshness,
         "verdict_distribution": v_dist,
+        "previous_verdict_distribution": previous_dist,
+        "verdict_shift_distance": shift_distance,
+        "verdict_shift_threshold": shift_threshold,
         "verdict_shift_alert": shift_alert,
-        "status": "warning" if shift_alert or total < 1500 else "healthy",
+        "status": "warning"
+        if shift_alert or freshness["status"] in {"stale", "invalid_timestamp"}
+        else "freshness_unknown"
+        if freshness["status"] == "unknown"
+        else "healthy",
     }
     _drift_reports.append(report)
+    with DRIFT_FILE.open("a", encoding="utf-8") as f:
+        f.write(json.dumps(report) + "\n")
     return report
 
 
@@ -185,22 +286,26 @@ def get_latest_drift() -> dict[str, Any]:
 
 @app.get("/dashboard")
 def get_dashboard() -> dict[str, Any]:
-    all_records = [r for recs in _run_traces.values() for r in recs]
+    runs = _load_all_traces()
+    all_records = [r for recs in runs.values() for r in recs]
     by_agent_lat: dict[str, list[int]] = defaultdict(list)
+    cost_records = [r for r in all_records if r.get("cost_basis") in {"estimated", "measured"}]
     total_cost = 0.0
     for r in all_records:
-        by_agent_lat[r["agent"]].append(int(r.get("latency_ms", 0)))
-        total_cost += float(r.get("cost_usd", 0.0))
+        if r.get("latency_basis") == "measured" and r.get("latency_ms") is not None:
+            by_agent_lat[r["agent"]].append(int(r["latency_ms"]))
+    total_cost = sum(float(r.get("cost_usd", 0.0)) for r in cost_records)
 
-    n_runs = max(1, len(_run_traces))
+    n_runs = max(1, len(runs))
     hits = _op_counters["cache_hit"]
     misses = _op_counters["cache_miss"]
     hit_rate = round(hits / max(1, hits + misses), 3)
 
     return {
-        "total_runs": len(_run_traces),
+        "total_runs": len(runs),
         "total_trace_steps": len(all_records),
-        "avg_cost_per_verdict_usd": round(total_cost / n_runs, 6),
+        "avg_cost_per_verdict_usd": round(total_cost / n_runs, 6) if cost_records else None,
+        "cost_measurement": "estimated_or_measured" if cost_records else "unmeasured",
         "latency_per_agent_ms": {
             ag: round(sum(vals) / len(vals), 1) for ag, vals in by_agent_lat.items()
         },

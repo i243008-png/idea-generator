@@ -8,8 +8,8 @@ from typing import Any
 from schemas.models import (
     DimensionName,
     DimensionScore,
-    GateStatus,
     GatesResult,
+    GateStatus,
     SensitivityResult,
     StabilityLabel,
     VerdictInput,
@@ -174,7 +174,7 @@ def classify_score(
     floor = float(thresholds["floor"])
 
     # Weakest dimension among all 6 (used to explain PIVOT / improvement target)
-    weakest_dim = min(ALL_DIMENSIONS, key=lambda d: scores_map[d].score).value
+    weakest_dim: str | None = min(ALL_DIMENSIONS, key=lambda d: scores_map[d].score).value
 
     abstained_dims = [
         d.value for d in ALL_DIMENSIONS if scores_map[d].abstained or not scores_map[d].evidence_ids
@@ -369,7 +369,7 @@ def evaluate_verdict(
     confidence = compute_overall_confidence(scores_map, payload.n_sources)
     gates, gate_verdict, gate_missing = evaluate_gates(payload, scores_map, active_cfg)
 
-    weakest_dim = min(ALL_DIMENSIONS, key=lambda d: scores_map[d].score).value
+    weakest_dim: str | None = min(ALL_DIMENSIONS, key=lambda d: scores_map[d].score).value
 
     if gate_verdict is not None:
         verdict = gate_verdict

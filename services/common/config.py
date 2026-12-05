@@ -36,6 +36,13 @@ def load_budgets_config() -> dict[str, Any]:
         return dict(yaml.safe_load(f))
 
 
+@lru_cache(maxsize=4)
+def load_prompt_registry() -> dict[str, Any]:
+    path = get_config_dir() / "prompt_versions.yaml"
+    with path.open("r", encoding="utf-8") as f:
+        return dict(yaml.safe_load(f))
+
+
 @lru_cache(maxsize=16)
 def load_rubric(dimension: str) -> dict[str, Any]:
     path = get_rubrics_dir() / f"{dimension}.yaml"
