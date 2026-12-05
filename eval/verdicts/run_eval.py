@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from collections import Counter
 from copy import deepcopy
 from pathlib import Path
 from typing import Any
@@ -100,8 +99,15 @@ def main() -> None:
     before = evaluate_config(rows, before_cfg)
     after = evaluate_config(rows, tuned_cfg)
     report = {
+        "baseline_definition": (
+            "The before_tuning thresholds are a fixed, explicit comparator, not measured model results."
+        ),
         "before_tuning": {"thresholds": before_cfg["thresholds"], **before},
         "after_tuning": {"thresholds": tuned_cfg["thresholds"], **after},
+        "measurement_status": "measured",
+        "label_status": (
+            "provisional_unverified_labels: no independently recorded label review or reconciliation"
+        ),
     }
     out = root / "eval" / "results" / "eval_report.json"
     out.parent.mkdir(parents=True, exist_ok=True)

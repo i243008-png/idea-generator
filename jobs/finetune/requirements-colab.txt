@@ -1,0 +1,7 @@
+accelerate
+bitsandbytes
+datasets
+httpx
+peft
+transformers
+trl

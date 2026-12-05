@@ -9,19 +9,26 @@ from unittest.mock import AsyncMock, patch
 from fastapi.testclient import TestClient
 
 from eval.verdicts.run_eval import evaluate_config
-from schemas.models import ComputeTier, DimensionName, EvidenceItem, GoalType, ScoreRequest, StudentProfile
+from schemas.models import (
+    ComputeTier,
+    DimensionName,
+    EvidenceItem,
+    GoalType,
+    ScoreRequest,
+    StudentProfile,
+)
 from services.common.config import load_verdict_config
-from services.scouts.main import app as scouts_app
 from services.scorer import main as scorer_main
+from services.scouts.main import app as scouts_app
 from services.tools.main import sanitize_text
 
 
 def test_eval_harness_accuracy_and_zero_false_go() -> None:
     root = Path(__file__).resolve().parents[2]
     rows = [
-        json.loads(l)
-        for l in (root / "eval" / "verdicts" / "labelled_ideas.jsonl").read_text(encoding="utf-8").splitlines()
-        if l.strip()
+        json.loads(line)
+        for line in (root / "eval" / "verdicts" / "labelled_ideas.jsonl").read_text(encoding="utf-8").splitlines()
+        if line.strip()
     ]
     res = evaluate_config(rows, load_verdict_config())
     assert res["accuracy"] >= 0.85

@@ -1,0 +1,50 @@
+# QLoRA training and measured evaluation
+
+The training and evaluation scripts do not create labels or benchmark values. They require source-backed KB evidence and individually reviewed score labels. The checked-in `data/snapshots/seed_cards.jsonl` and the previous `data/finetune/*.jsonl` are synthetic fixtures, not project evidence or human labels; the dataset builder rejects them as training inputs.
+
+## Curated input
+
+Prepare `data/finetune/reviewed_examples.jsonl`, one JSON object per `(idea, dimension)` row:
+
+```json
+{"idea_id":"real-idea-17","idea_title":"Example product","idea_description":"What the product does","dimension":"demand_pain","score":4,"confidence":0.8,"evidence":[{"evidence_id":"card_abc123#c0","card_id":"card_abc123","quote":"A public, source-backed statement","source":"hackernews","url":"https://news.ycombinator.com/item?id=123"}],"reason":"Why the evidence supports this score.","label_source":"human","human_checked":true,"checked_by":"Maha"}
+```
+
+Draft labels may use `"label_source":"hosted_draft","human_checked":false` and omit `checked_by`. Human labels must use `"label_source":"human"`, set `human_checked` to `true`, and name the individual reviewer. Each evidence card ID and URL must match a source-backed record in `data/snapshots/seed_cards.jsonl`. Rows from the verdict-labelled set are rejected. Scores must cover all six dimensions and integer levels 0 through 5. At least 300 usable examples and 60 individually reviewed examples are required.
+
+Any idea with a human-reviewed row is held out as a whole. Only its reviewed rows enter the test set; its remaining unreviewed rows are excluded. This prevents an idea from appearing in both train and test and keeps evaluation examples human checked. The generated `dataset_manifest.json` records input and output hashes and counts.
+
+## Run on Colab or Kaggle
+
+1. Start a GPU runtime and confirm it with `!nvidia-smi`. Put the repository, verified KB snapshot, and reviewed input file in the runtime or mounted Drive. Do not put API keys in the repository or notebook cells.
+2. Install the training libraries (Colab's CUDA-enabled PyTorch is used as installed):
+
+   ```bash
+   pip install -r jobs/finetune/requirements-colab.txt
+   ```
+
+3. Build the checked dataset and train the QLoRA adapter. The scripts stop if the real-source and human-review prerequisites are not met.
+
+   ```bash
+   python jobs/finetune/build_dataset.py --source data/finetune/reviewed_examples.jsonl
+   python jobs/finetune/train_lora.py \
+     --train data/finetune/train.jsonl \
+     --eval data/finetune/test.jsonl \
+     --out /content/drive/MyDrive/idea-generator-models/scorer-v2
+   ```
+
+   Training saves the adapter, a merged model, `training_run.json` with the actual library versions, GPU, model revision, settings, duration, and trainer metrics. Keep model weights outside Git.
+
+4. Set `HOSTED_LLM_BASE_URL` and `HOSTED_LLM_API_KEY` through the runtime's secret manager. Supply the provider's current input/output price per 1,000 tokens if cost reporting is required. Then run all three models on the same reviewed test split:
+
+   ```bash
+   python jobs/finetune/evaluate_models.py \
+     --base-model Qwen/Qwen2.5-1.5B-Instruct \
+     --adapter /content/drive/MyDrive/idea-generator-models/scorer-v2/merged \
+     --hosted-model YOUR_PROVIDER_MODEL_ID \
+     --output eval/results/finetune_comparison.json
+   ```
+
+   `HOSTED_INPUT_COST_USD_PER_1K_TOKENS` and `HOSTED_OUTPUT_COST_USD_PER_1K_TOKENS` are read only when supplied. `HF_COMPUTE_COST_USD_PER_HOUR` optionally records local GPU compute cost. Missing prices produce `null` cost values, never guessed costs. The report measures MAE, within-one-point rate, JSON syntax/schema validity, real evidence-ID rate, latency, and cost when configured. It also selects a real paired example where fine-tuning did not improve the score, if one occurred.
+
+The evaluation refuses fewer than 60 reviewed rows, missing KB evidence IDs, and placeholder `.example` URLs. Until real source cards, the reviewed examples, a GPU run, and a hosted endpoint are available, no benchmark report should be described as measured.
