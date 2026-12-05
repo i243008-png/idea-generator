@@ -1,4 +1,9 @@
-"""M6 Retrieval Quality Gate: Recall@5 on 20 hand-written queries (runs in CI)."""
+"""Synthetic fixture smoke gate: Recall@5 on 20 hand-written queries (runs in CI).
+
+The bundled KB snapshot uses placeholder URLs and is not collected evidence. This
+test catches retrieval regressions against its known fixture cards; it is not a
+real-source retrieval-quality result for the project report.
+"""
 
 from __future__ import annotations
 

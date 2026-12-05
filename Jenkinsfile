@@ -48,7 +48,11 @@ pipeline {
 
     stage('Deploy to Cluster') {
       steps {
-        withCredentials([file(credentialsId: 'kubeconfig', variable: 'KUBECONFIG')]) {
+        withCredentials([
+          file(credentialsId: 'kubeconfig', variable: 'KUBECONFIG'),
+          string(credentialsId: 'postgres-password', variable: 'POSTGRES_PASSWORD'),
+          string(credentialsId: 'jwt-secret', variable: 'JWT_SECRET')
+        ]) {
           sh '''#!/usr/bin/env bash
             set -Eeuo pipefail
             UPDATED_DEPLOYMENTS=""
@@ -64,6 +68,7 @@ pipeline {
             trap rollback_on_error ERR
             kubectl apply -f k8s/00-namespace.yaml
             kubectl apply -f k8s/01-configmaps-secrets.yaml
+            ./scripts/create_k8s_secrets.sh "${NAMESPACE}"
             kubectl get secret app-secrets -n ${NAMESPACE}
             kubectl apply -f k8s/02-statefulsets.yaml
             kubectl apply -f k8s/03-deployments.yaml

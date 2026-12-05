@@ -1,9 +1,9 @@
 [
   {"id": "q01", "query": "PrPulse async code review", "expected_name": "PrPulse", "niche": "devtools"},
-  {"id": "q02", "query": "SchemaDiff zero-downtime Postgres migration", "expected_name": "SchemaDiff", "niche": "devtools"},
-  {"id": "q03", "query": "FlakeHunt CI test flakiness", "expected_name": "FlakeHunt", "niche": "devtools"},
-  {"id": "q04", "query": "TraceLite OpenTelemetry span viewer", "expected_name": "TraceLite", "niche": "devtools"},
-  {"id": "q05", "query": "DepAudit offline license CVE scanner", "expected_name": "DepAudit", "niche": "devtools"},
+  {"id": "q02", "query": "JWT RBAC FastAPI authorization misconfiguration fuzzer", "expected_name": "AuthLint", "niche": "security"},
+  {"id": "q03", "query": "Markdown daily journal backlinks personal notes", "expected_name": "NoteSync", "niche": "productivity"},
+  {"id": "q04", "query": "keyboard cadence desk stretch reminder posture", "expected_name": "PosturePing", "niche": "healthtech"},
+  {"id": "q05", "query": "bank CSV parser forgotten recurring SaaS subscriptions", "expected_name": "SubWatch", "niche": "fintech"},
   {"id": "q06", "query": "LectureRAG offline PDF slide tutor", "expected_name": "LectureRAG", "niche": "education"},
   {"id": "q07", "query": "LabCheck grading rubric CS submissions", "expected_name": "LabCheck", "niche": "education"},
   {"id": "q08", "query": "PeerCode peer review semester group projects", "expected_name": "PeerCode", "niche": "education"},
@@ -12,11 +12,11 @@
   {"id": "q11", "query": "TokenGuard spend capper loop breaker agents", "expected_name": "TokenGuard", "niche": "ai_ops"},
   {"id": "q12", "query": "RagEval hybrid retrieval recall@5", "expected_name": "RagEval", "niche": "ai_ops"},
   {"id": "q13", "query": "InjectShield untrusted text sanitizer", "expected_name": "InjectShield", "niche": "ai_ops"},
-  {"id": "q14", "query": "NetPolSim Kubernetes NetworkPolicy egress", "expected_name": "NetPolSim", "niche": "security"},
-  {"id": "q15", "query": "SecretScan pre-commit API key leak", "expected_name": "SecretScan", "niche": "security"},
+  {"id": "q14", "query": "campus carpool shuttle matching student timetable", "expected_name": "RouteGreen", "niche": "climate"},
+  {"id": "q15", "query": "Shopify merchant FAQ chatbot repetitive shipping questions", "expected_name": "ShopBot", "niche": "ecommerce"},
   {"id": "q16", "query": "JsonlClean deduplicator LLM datasets", "expected_name": "JsonlClean", "niche": "data_eng"},
-  {"id": "q17", "query": "VectorDiff embedding drift monitor", "expected_name": "VectorDiff", "niche": "data_eng"},
-  {"id": "q18", "query": "WattPrint Docker container energy carbon", "expected_name": "WattPrint", "niche": "climate"},
-  {"id": "q19", "query": "FocusBoard Kanban Pomodoro board", "expected_name": "FocusBoard", "niche": "productivity"},
-  {"id": "q20", "query": "LicenseFit open-source GPL compatibility", "expected_name": "LicenseFit", "niche": "legaltech"}
+  {"id": "q17", "query": "API terms of service change monitor plain language", "expected_name": "TosDiff", "niche": "legaltech"},
+  {"id": "q18", "query": "A B thumbnail contrast preview for YouTube creators", "expected_name": "ThumbTest", "niche": "creator"},
+  {"id": "q19", "query": "small LoRA model latency and mean absolute error benchmark", "expected_name": "LoraBench", "niche": "ai_ops"},
+  {"id": "q20", "query": "symbolic math homework verifier step hints", "expected_name": "MathStep", "niche": "education"}
 ]
