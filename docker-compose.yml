@@ -28,6 +28,7 @@ services:
     build: { context: ., dockerfile: services/scouts/Dockerfile }
     environment:
       M5_TOOLS_URL: http://tool-layer:8000
+      PRODUCTHUNT_TOKEN: ${PRODUCTHUNT_TOKEN:-}
     depends_on: [tool-layer]
 
   kb:

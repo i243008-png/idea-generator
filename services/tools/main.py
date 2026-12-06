@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import re
 import time
 from collections import defaultdict, deque
-from typing import Any
+from typing import Any, Literal
 from urllib.parse import urlparse
 from urllib.robotparser import RobotFileParser
 
@@ -101,8 +103,10 @@ CACHE_TTL_SECONDS = 900
 
 class FetchRequest(BaseModel):
     url: str
+    method: Literal["GET", "POST"] = "GET"
     params: dict[str, Any] = {}
     headers: dict[str, str] = {}
+    body: dict[str, Any] | None = None
     respect_robots: bool = True
 
 
@@ -146,7 +150,12 @@ async def controlled_fetch(req: FetchRequest) -> dict[str, Any]:
             detail=f"Domain '{domain}' is not in M5 allow-list.",
         )
 
-    cache_key = f"{req.url}|{sorted(req.params.items())}"
+    headers_hash = hashlib.sha256(
+        json.dumps(req.headers, sort_keys=True).encode("utf-8")
+    ).hexdigest()
+    cache_key = json.dumps(
+        [req.method, req.url, req.params, req.body, headers_hash], sort_keys=True
+    )
     cached = _response_cache.get(cache_key)
     if cached and time.time() < cached[0]:
         metrics.inc("fetch_cache_hit_total")
@@ -167,7 +176,13 @@ async def controlled_fetch(req: FetchRequest) -> dict[str, Any]:
                 raise HTTPException(status_code=403, detail=f"Blocked by robots.txt on {domain}")
 
         try:
-            resp = await client.get(req.url, params=req.params, headers=headers)
+            resp = await client.request(
+                req.method,
+                req.url,
+                params=req.params,
+                json=req.body,
+                headers=headers,
+            )
             resp.raise_for_status()
         except httpx.HTTPError as exc:
             metrics.inc("upstream_errors_total")
