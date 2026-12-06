@@ -51,7 +51,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker build -f services/${{ matrix.service }}/Dockerfile -t idea-${{ matrix.service }}:${{ github.sha }} .
-      - uses: aquasecurity/trivy-action@0.24.0
+      - uses: aquasecurity/trivy-action@0.35.0
         with:
           image-ref: "idea-${{ matrix.service }}:${{ github.sha }}"
           exit-code: "1"
@@ -62,8 +62,4 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: azure/setup-kubectl@v4
-      - run: |
-          for f in k8s/*.yaml; do
-            kubectl apply --dry-run=client -f "$f"
-          done
+      - run: docker run --rm -v "$PWD/k8s:/k8s:ro" ghcr.io/yannh/kubeconform:v0.6.7 -strict -summary /k8s

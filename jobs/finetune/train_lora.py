@@ -21,11 +21,11 @@ HYPERPARAMS = {
 
 
 def train(train_path: Path, eval_path: Path, output_dir: Path) -> None:
+    import torch
     from datasets import load_dataset
     from peft import LoraConfig
     from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
     from trl import SFTConfig, SFTTrainer
-    import torch
 
     bnb_config = BitsAndBytesConfig(
         load_in_4bit=True,
