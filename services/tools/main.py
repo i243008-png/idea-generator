@@ -124,9 +124,9 @@ async def _check_robots(client: httpx.AsyncClient, scheme: str, domain: str, url
             if r.status_code == 200:
                 rp.parse(r.text.splitlines())
             else:
-                rp.allow_all = True
+                rp.parse(["User-agent: *", "Allow: /"])
         except Exception:
-            rp.allow_all = True
+            rp.parse(["User-agent: *", "Allow: /"])
         _robots_cache[domain] = rp
     return _robots_cache[domain].can_fetch(user_agent, url)
 

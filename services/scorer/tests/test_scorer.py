@@ -6,7 +6,14 @@ from unittest.mock import AsyncMock, patch
 
 from fastapi.testclient import TestClient
 
-from schemas.models import ComputeTier, DimensionName, EvidenceItem, GoalType, ScoreRequest, StudentProfile
+from schemas.models import (
+    ComputeTier,
+    DimensionName,
+    EvidenceItem,
+    GoalType,
+    ScoreRequest,
+    StudentProfile,
+)
 from services.scorer import main as scorer_main
 
 

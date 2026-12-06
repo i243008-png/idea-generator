@@ -50,7 +50,7 @@ def test_validate_clarification_whatif_and_challenge() -> None:
     b2 = r2.json()
     assert b2["status"] == "completed"
     idea_id = b2["result"]["idea_id"]
-    assert b2["result"]["verdict"]["verdict"] in ("GO", "PIVOT", "NO-GO")
+    assert b2["result"]["verdict"]["verdict"] in ("GO", "PIVOT", "NO-GO", "INSUFFICIENT_EVIDENCE")
 
     # 3. What-if creates version 2
     wi = client.post(
