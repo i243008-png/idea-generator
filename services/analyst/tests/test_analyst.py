@@ -70,3 +70,65 @@ def test_niche_clustering_and_trend_classification() -> None:
     assert by_name["devtools"]["trend_status"] == "rising"
     assert by_name["productivity"]["trend_status"] == "saturated"
     assert len(out["gaps"]) >= 2
+
+
+def test_trend_series_fills_missing_months_and_gaps_cite_matching_cards() -> None:
+    cards = [
+        IdeaCard(
+            id="a",
+            name="A",
+            summary="Example idea card",
+            problem="Slow build logs",
+            niche_tags=["devtools"],
+            source="hackernews",
+            url="https://example.com/a",
+            published_at="2026-01-10",
+            text="An example card with enough detail for the trend test.",
+        ),
+        IdeaCard(
+            id="b",
+            name="B",
+            summary="Another example idea card",
+            problem="Slow build logs.",
+            niche_tags=["devtools"],
+            source="github",
+            url="https://example.com/b",
+            published_at="2026-01-20",
+            text="Another example card with enough detail for the trend test.",
+        ),
+        IdeaCard(
+            id="c",
+            name="C",
+            summary="Third example idea card",
+            problem="Need better exports",
+            niche_tags=["devtools"],
+            source="producthunt",
+            url="https://example.com/c",
+            published_at="2026-03-10",
+            text="A third example card with enough detail for the trend test.",
+        ),
+        IdeaCard(
+            id="d",
+            name="D",
+            summary="Education example card",
+            problem="Need better course planning",
+            niche_tags=["education"],
+            source="reddit",
+            url="https://example.com/d",
+            published_at="2026-02-10",
+            text="An education card that should not match the filter.",
+        ),
+    ]
+
+    out = analyze_niches(cards, niche_filter="devtools")
+    devtools = out["niches"][0]
+
+    assert out["total_cards_analyzed"] == 3
+    assert [month["month"] for month in devtools["monthly_series"]] == [
+        "2026-01",
+        "2026-02",
+        "2026-03",
+    ]
+    assert devtools["monthly_series"][1]["mentions"] == 0
+    assert out["gaps"][0]["description"] == "Slow build logs"
+    assert out["gaps"][0]["evidence_ids"] == ["a#c0", "b#c0"]
