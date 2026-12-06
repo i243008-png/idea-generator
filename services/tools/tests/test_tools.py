@@ -67,7 +67,9 @@ def test_fetch_supports_allowlisted_graphql_post() -> None:
 
     assert response.status_code == 200
     FakeClient.request.assert_awaited_once()
-    args, kwargs = FakeClient.request.await_args
+    call = FakeClient.request.await_args
+    assert call is not None
+    args, kwargs = call
     assert args[0] == "POST"
     assert kwargs["json"]["query"].startswith("query")
     assert kwargs["headers"]["Authorization"] == "Bearer test-token"
