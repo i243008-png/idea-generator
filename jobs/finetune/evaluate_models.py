@@ -75,7 +75,7 @@ def main() -> None:
     test_path = Path(__file__).resolve().parents[2] / "data" / "finetune" / "test.jsonl"
     out_path = Path(__file__).resolve().parents[2] / "eval" / "results" / "finetune_comparison.json"
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    rows = [json.loads(l) for l in test_path.read_text(encoding="utf-8").splitlines() if l.strip()]
+    rows = [json.loads(test_line) for test_line in test_path.read_text(encoding="utf-8").splitlines() if test_line.strip()]
     report = evaluate_predictions(rows)
     out_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(f"Saved fine-tuning comparison for {len(rows)} test rows to {out_path}")

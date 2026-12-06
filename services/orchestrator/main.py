@@ -19,7 +19,6 @@ from schemas.models import (
     ApprovalRequest,
     ChallengeRequest,
     ChallengeResponse,
-    DimensionName,
     DimensionScore,
     DiscoverRequest,
     EvidenceItem,
@@ -216,8 +215,8 @@ async def _run_scout(query: str) -> list[dict[str, Any]]:
 
 async def _analyze_niches(niche_filter: str | None = None) -> dict[str, Any]:
     if _inprocess_mode():
-        from services.kb.main import kb
         from services.analyst.main import analyze_niches
+        from services.kb.main import kb
 
         return analyze_niches(list(kb.cards.values()), niche_filter=niche_filter)
     return await _post_json(f"{M7_ANALYST_URL}/analyze", {"niche_filter": niche_filter})
@@ -242,7 +241,7 @@ async def _ideate(
     if _inprocess_mode():
         from services.ideation.main import DiscoverIdeasRequest, generate_and_debate
 
-        return await generate_and_debate(DiscoverIdeasRequest(**payload))
+        return await generate_and_debate(DiscoverIdeasRequest.model_validate(payload))
     return await _post_json(f"{M8_IDEATION_URL}/discover", payload)
 
 
@@ -265,7 +264,7 @@ async def _validate_agents(
     if _inprocess_mode():
         from services.validators.main import ValidateAgentsRequest, validate_idea_parallel
 
-        return await validate_idea_parallel(ValidateAgentsRequest(**payload))
+        return await validate_idea_parallel(ValidateAgentsRequest.model_validate(payload))
     return await _post_json(f"{M9_VALIDATORS_URL}/validate", payload)
 
 
