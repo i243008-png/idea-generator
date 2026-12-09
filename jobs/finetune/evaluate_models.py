@@ -54,7 +54,7 @@ def _read_reviewed_test(path: Path, snapshot_path: Path) -> list[dict[str, Any]]
             raise ValueError(f"Test row {index} must contain system, user, and answer messages.")
         expected = json.loads(messages[2]["content"])
         score = expected.get("score")
-        if isinstance(score, bool) or not isinstance(score, float | int) or not 0 <= score <= 5:
+        if isinstance(score, bool) or not isinstance(score, float | int) or not 1 <= score <= 5:
             raise ValueError(f"Test row {index} has an invalid human score.")
 
         evidence_ids = expected.get("evidence_ids", [])
@@ -302,7 +302,7 @@ def _find_non_improvement(
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--test", type=Path, default=ROOT / "data/finetune/test.jsonl")
-    parser.add_argument("--snapshot", type=Path, default=ROOT / "data/snapshots/seed_cards.jsonl")
+    parser.add_argument("--snapshot", type=Path, default=ROOT / "data/snapshots/real_cards.jsonl")
     parser.add_argument("--base-model", required=True, help="Hugging Face model ID or local directory")
     parser.add_argument("--adapter", required=True, help="Fine-tuned PEFT adapter or merged model directory")
     parser.add_argument("--hosted-model", required=True, help="Model ID at the OpenAI-compatible endpoint")

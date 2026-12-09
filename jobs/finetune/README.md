@@ -1,18 +1,18 @@
 # QLoRA training and measured evaluation
 
-The training and evaluation scripts do not create labels or benchmark values. They require source-backed KB evidence and individually reviewed score labels. The checked-in `data/snapshots/seed_cards.jsonl` and the previous `data/finetune/*.jsonl` are synthetic fixtures, not project evidence or human labels; the dataset builder rejects them as training inputs.
+The training and evaluation scripts do not create labels or benchmark values. They require source-backed KB evidence and individually reviewed score labels. By default, they validate against `data/snapshots/real_cards.jsonl`; synthetic seed cards are not accepted as project evidence.
 
 ## Curated input
 
 Prepare `data/finetune/reviewed_examples.jsonl`, one JSON object per `(idea, dimension)` row:
 
 ```json
-{"idea_id":"real-idea-17","idea_title":"Example product","idea_description":"What the product does","dimension":"demand_pain","score":4,"confidence":0.8,"evidence":[{"evidence_id":"card_abc123#c0","card_id":"card_abc123","quote":"A public, source-backed statement","source":"hackernews","url":"https://news.ycombinator.com/item?id=123"}],"reason":"Why the evidence supports this score.","label_source":"human","human_checked":true,"checked_by":"Maha"}
+{"idea_id":"real-idea-17","idea_title":"Example product","idea_description":"What the product does","dimension":"demand_pain","score":3.5,"evidence":[{"evidence_id":"card_abc123#c0","card_id":"card_abc123","quote":"A public, source-backed statement","source":"hackernews","url":"https://news.ycombinator.com/item?id=123"}],"label_source":"human","human_checked":true,"checked_by":"Maha"}
 ```
 
-Draft labels may use `"label_source":"hosted_draft","human_checked":false` and omit `checked_by`. Human labels must use `"label_source":"human"`, set `human_checked` to `true`, and name the individual reviewer. Each evidence card ID and URL must match a source-backed record in `data/snapshots/seed_cards.jsonl`. Rows from the verdict-labelled set are rejected. Scores must cover all six dimensions and integer levels 0 through 5. At least 300 usable examples and 60 individually reviewed examples are required.
+Draft labels may use `"label_source":"hosted_draft","human_checked":false` and omit `checked_by`; draft rows require confidence and a rationale. Human labels must use `"label_source":"human"`, set `human_checked` to `true`, and name the individual reviewer. Human confidence and rationale are optional and are kept out of the target JSON when absent. Each evidence card ID and URL must match a source-backed record in `data/snapshots/real_cards.jsonl`. Rows from the verdict-labelled set are rejected. Scores may use half-point increments from 1 through 5; coverage is checked for all six dimensions and integer score levels 1 through 5. At least 300 usable examples and 60 individually reviewed examples are required.
 
-Any idea with a human-reviewed row is held out as a whole. Only its reviewed rows enter the test set; its remaining unreviewed rows are excluded. This prevents an idea from appearing in both train and test and keeps evaluation examples human checked. The generated `dataset_manifest.json` records input and output hashes and counts.
+About one third of the human-reviewed idea IDs are held out deterministically, by sorted ID, as whole ideas. Reviewed rows for held-out ideas enter the test set; all other rows enter training. This keeps each idea in only one split while allowing reviewed rows in training. The generated `dataset_manifest.json` records input and output hashes and counts.
 
 ## Run on Colab or Kaggle
 

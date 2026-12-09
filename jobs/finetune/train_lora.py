@@ -39,7 +39,7 @@ def _load_and_validate(train_path: Path, eval_path: Path) -> tuple[Any, Any]:
         return hashlib.sha256(path.read_bytes()).hexdigest()
 
     source_path = Path(manifest["source_file"])
-    snapshot_path = Path(__file__).resolve().parents[2] / "data/snapshots/seed_cards.jsonl"
+    snapshot_path = Path(__file__).resolve().parents[2] / "data/snapshots/real_cards.jsonl"
     verdict_path = Path(__file__).resolve().parents[2] / "eval/verdicts/labelled_ideas.jsonl"
     if not source_path.is_file() or sha256(source_path) != manifest.get("source_sha256"):
         raise ValueError("Reviewed source file is missing or differs from the generated dataset manifest.")
@@ -98,13 +98,13 @@ def _load_and_validate(train_path: Path, eval_path: Path) -> tuple[Any, Any]:
             raise ValueError("Dataset contains an unknown scoring dimension.")
         answer = json.loads(row["messages"][2]["content"])
         score = answer.get("score")
-        if isinstance(score, bool) or not isinstance(score, float | int) or not 0 <= score <= 5:
+        if isinstance(score, bool) or not isinstance(score, float | int) or not 1 <= score <= 5:
             raise ValueError("Dataset contains an invalid score label.")
         covered_dimensions.add(row["dimension"])
         if float(score).is_integer():
             covered_levels.add(int(score))
-    if covered_dimensions != dimensions or covered_levels != set(range(6)):
-        raise ValueError("Dataset must cover all six dimensions and integer score levels 0 through 5.")
+    if covered_dimensions != dimensions or covered_levels != set(range(1, 6)):
+        raise ValueError("Dataset must cover all six dimensions and integer score levels 1 through 5.")
     _validate_test_sources(eval_path)
     datasets = load_dataset(
         "json",
@@ -118,7 +118,7 @@ def _validate_test_sources(eval_path: Path) -> None:
 
     _read_reviewed_test(
         eval_path,
-        Path(__file__).resolve().parents[2] / "data/snapshots/seed_cards.jsonl",
+        Path(__file__).resolve().parents[2] / "data/snapshots/real_cards.jsonl",
     )
 
 

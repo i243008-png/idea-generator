@@ -17,7 +17,7 @@ DIMENSIONS = (
     "risk",
     "learning",
 )
-SCORE_LEVELS = set(range(6))
+SCORE_LEVELS = set(range(1, 6))
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -92,16 +92,23 @@ def build_examples(
             raise ValueError(f"Row {index} is missing idea identity, description, or dimension.")
         if idea_id in verdict_ids or title.casefold() in verdict_titles:
             raise ValueError(f"Row {index} overlaps the separate verdict-labelled set: {idea_id}.")
-        if isinstance(score, bool) or not isinstance(score, float | int) or not 0 <= score <= 5:
-            raise ValueError(f"Row {index} score must be numeric and within 0..5.")
-        if (
+        if isinstance(score, bool) or not isinstance(score, float | int) or not 1 <= score <= 5:
+            raise ValueError(f"Row {index} score must be numeric and within 1..5.")
+        if human_checked:
+            if confidence is not None and (
+                isinstance(confidence, bool)
+                or not isinstance(confidence, float | int)
+                or not 0 <= confidence <= 1
+            ):
+                raise ValueError(f"Row {index} confidence must be numeric and within 0..1.")
+        elif (
             isinstance(confidence, bool)
             or not isinstance(confidence, float | int)
             or not 0 <= confidence <= 1
         ):
             raise ValueError(f"Row {index} confidence must be numeric and within 0..1.")
-        if not isinstance(evidence, list) or not evidence or not reason:
-            raise ValueError(f"Row {index} needs evidence records and a rationale.")
+        if not isinstance(evidence, list) or not evidence or (not human_checked and not reason):
+            raise ValueError(f"Row {index} needs evidence records and, for draft labels, a rationale.")
         if human_checked and not checked_by:
             raise ValueError(f"Human-checked row {index} must record its reviewer.")
         if human_checked and label_source != "human":
@@ -143,12 +150,16 @@ def build_examples(
         assistant = json.dumps(
             {
                 "score": float(score),
-                "confidence": float(confidence),
                 "evidence_ids": cited_ids,
-                "reason": reason,
             },
             ensure_ascii=False,
         )
+        assistant_payload = json.loads(assistant)
+        if confidence is not None:
+            assistant_payload["confidence"] = float(confidence)
+        if reason:
+            assistant_payload["reason"] = reason
+        assistant = json.dumps(assistant_payload, ensure_ascii=False)
         normalized.append(
             {
                 "idea_id": idea_id,
@@ -189,13 +200,10 @@ def build_examples(
     if checked_count < 60:
         raise ValueError(f"Need at least 60 human-checked labels; found {checked_count}.")
 
-    checked_ideas = {
-        row["idea_id"] for row in normalized if row["human_checked"] is True
-    }
-    train_rows = [row for row in normalized if row["idea_id"] not in checked_ideas]
-    test_rows = [
-        row for row in normalized if row["idea_id"] in checked_ideas and row["human_checked"]
-    ]
+    checked_ideas = sorted({row["idea_id"] for row in normalized if row["human_checked"]})
+    test_ideas = {idea_id for index, idea_id in enumerate(checked_ideas) if index % 3 == 0}
+    train_rows = [row for row in normalized if row["idea_id"] not in test_ideas]
+    test_rows = [row for row in normalized if row["idea_id"] in test_ideas and row["human_checked"]]
     if len(train_rows) + len(test_rows) < 300:
         raise ValueError("At least 300 usable examples must remain after the idea-level holdout.")
     checked_test = sum(row["human_checked"] is True for row in test_rows)
@@ -209,7 +217,7 @@ def build_examples(
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, default=ROOT / "data/finetune/reviewed_examples.jsonl")
-    parser.add_argument("--snapshot", type=Path, default=ROOT / "data/snapshots/seed_cards.jsonl")
+    parser.add_argument("--snapshot", type=Path, default=ROOT / "data/snapshots/real_cards.jsonl")
     parser.add_argument(
         "--verdict-labels", type=Path, default=ROOT / "eval/verdicts/labelled_ideas.jsonl"
     )
