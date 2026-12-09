@@ -95,9 +95,11 @@ class LocalRunner:
 
         self.torch = torch
         self.tokenizer = AutoTokenizer.from_pretrained(model_name_or_path)
+        if self.tokenizer.pad_token is None:
+            self.tokenizer.pad_token = self.tokenizer.eos_token
         if torch.cuda.is_available():
             compute_capability, _ = torch.cuda.get_device_capability(0)
-            model_dtype = (
+            model_dtype: Any = (
                 torch.bfloat16
                 if compute_capability >= 8 and torch.cuda.is_bf16_supported()
                 else torch.float16
@@ -117,20 +119,23 @@ class LocalRunner:
         self.hourly_cost = _optional_float("HF_COMPUTE_COST_USD_PER_HOUR")
 
     def __call__(self, messages: list[dict[str, str]]) -> dict[str, Any]:
-        prompt = self.tokenizer.apply_chat_template(
-            messages[:2], tokenize=True, add_generation_prompt=True, return_tensors="pt"
+        prompt_text = self.tokenizer.apply_chat_template(
+            messages[:2], tokenize=False, add_generation_prompt=True
         )
-        prompt = prompt.to(self.model.device)
+        inputs = self.tokenizer(prompt_text, return_tensors="pt")
+        target_device = next(self.model.parameters()).device
+        inputs = {k: v.to(target_device) for k, v in inputs.items()}
+        input_len = int(inputs["input_ids"].shape[-1])
         start = time.perf_counter()
         with self.torch.inference_mode():
             output = self.model.generate(
-                prompt,
+                **inputs,
                 max_new_tokens=256,
                 do_sample=False,
                 pad_token_id=self.tokenizer.eos_token_id,
             )
         elapsed_s = time.perf_counter() - start
-        answer = self.tokenizer.decode(output[0][prompt.shape[-1] :], skip_special_tokens=True)
+        answer = self.tokenizer.decode(output[0][input_len:], skip_special_tokens=True)
         cost = elapsed_s * self.hourly_cost / 3600 if self.hourly_cost is not None else None
         return {"content": answer, "latency_ms": elapsed_s * 1000, "cost_usd": cost}
 
@@ -223,6 +228,7 @@ def evaluate_model(
     observations: list[dict[str, Any]] = []
     latencies: list[float] = []
     costs: list[float] = []
+    error_samples: list[str] = []
     valid_json = valid_output = grounded = error_count = 0
     total_error = 0.0
     within_one = 0
@@ -241,6 +247,8 @@ def evaluate_model(
             latency = 0.0
             cost = None
             error = f"{type(exc).__name__}: {exc}"
+            if error not in error_samples and len(error_samples) < 5:
+                error_samples.append(error)
         else:
             error = None
         error_count += int(error is not None)
@@ -271,7 +279,7 @@ def evaluate_model(
         )
 
     count = len(rows)
-    report = {
+    report: dict[str, Any] = {
         "model": name,
         "n": count,
         "json_syntax_rate": valid_json / count if count else None,
@@ -284,6 +292,8 @@ def evaluate_model(
         "mean_cost_usd": statistics.mean(costs) if costs else None,
         "cost_measurement": "measured" if costs else "not_configured",
     }
+    if error_samples:
+        report["error_samples"] = error_samples
     return report, observations
 
 

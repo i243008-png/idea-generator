@@ -17,6 +17,9 @@ data/snapshots/*.jsonl
 !data/snapshots/seed_cards.jsonl
 traces/*.jsonl
 eval/results/*.json
+!eval/results/eval_report.json
+!eval/results/finetune_comparison.json
+!eval/results/training_run.json
 *.db
 *.sqlite
 

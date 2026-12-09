@@ -14,15 +14,15 @@ Describe the Discover and Validate workflows and modules M1–M14, including M6i
 
 ## 3. Knowledge base and retrieval (M6/M6i)
 
-- `data/snapshots/seed_cards.jsonl` has 1,560 generated fixture cards with placeholder `.example` URLs. Source labels in the fixture are not collected evidence.
-- The 20-query CI check now returns 20/20 against the synthetic fixture. It is a fixture smoke test, not a real-source retrieval benchmark.
-- Required evidence still includes approved source collection, ingestion provenance, at least 1,500 real cards from at least three sources, and retrieval quality measured on at least 20 hand-written queries against that real snapshot.
+- `data/snapshots/real_cards.jsonl` contains 3,088 cards from two sources: 1,823 GitHub and 1,265 Hacker News. The planned third source is still missing.
+- `eval/retrieval/test_retrieval_gate.py` now targets the real snapshot and 20 hand-written queries, with a 0.75 hybrid Recall@5 gate. Save the output from a current run and include per-mode Recall@5 before claiming the benchmark passed.
+- The older `seed_cards.jsonl` is a generated fixture with placeholder `.example` URLs; it is not source evidence.
 
 ## 4. Fine-tuning and model evaluation (M10/M10t)
 
-- QLoRA training, dataset preparation, and base/adapter/hosted evaluation scripts are present.
-- `eval/results/finetune_comparison.json` is `not_run`. No fine-tuning or three-model comparison is claimed.
-- The synthetic examples in `data/finetune/unverified_synthetic/` do not satisfy the source-backed dataset requirement. Still needed: at least 300 reviewed examples, at least 60 hand-checked, idea-level split, held-out verdict labels, a GPU run, measured metrics, and a documented example where fine-tuning did not help.
+- The combined reviewed set has 384 source-backed rows; `dataset_manifest.json` records a 252-row training split and a 132-row held-out split, all 132 marked human checked.
+- `eval/results/training_run.json` records the completed 3-epoch QLoRA training run on a Tesla T4 (train loss 0.0593, token-level eval loss 0.0356). These are training metrics, not evidence that the model scores ideas accurately.
+- The latest comparison report records 132 failed inference calls for both the base and adapted models; MAE is null and hosted evaluation was not configured. The run is not a successful measured comparison. The local evaluator has uncommitted fixes that must be reviewed, tested, and rerun before replacing this report.
 
 ## 5. AgenticOps and guardrails (M12/M13)
 
@@ -36,5 +36,5 @@ Docker, Kubernetes, GitHub Actions, and Jenkins configuration is present. Jenkin
 
 Latest local checks: `python -m pytest services eval -q` (33 passed); assigned-scope Ruff (passed); assigned-scope mypy (28 source files, passed); UI tests (2 passed); UI build (passed). Whole-repository Ruff still reports six findings in data/gateway/scouts. These checks ran against the local working tree and are not CI evidence.
 
-Still required: real-source dataset and retrieval benchmark; GPU training and measured evaluation; independent human labels and reconciliation with Hafsa; Jenkins and disposable-cluster demonstrations; actual screenshots; Maha's review of the AI usage and contribution drafts; final report assembly and signatures.
+Still required: third source integration and saved real-snapshot retrieval results; successful base/adapter evaluation (and hosted comparison only if a key/provider is available); independent verdict-label review and reconciliation with Hafsa; Jenkins and disposable-cluster demonstrations; actual screenshots; Maha's review of the AI usage and contribution drafts; final report assembly and signatures. Earlier CI/lint/type results listed above are historical and need rerunning after current evaluator changes.
 

@@ -36,16 +36,11 @@ The scoped mypy command follows imported code silently so unrelated module owner
 
 ## Fine-tuning and evaluation
 
-Training data must be curated as `reviewed_examples.jsonl` using the format and validation rules in [`jobs/finetune/README.md`](jobs/finetune/README.md). Each example needs real source IDs/URLs matching the KB snapshot; labels need reviewer metadata. Provide at least 300 source-backed examples, at least 60 hand-checked labels, and keep the verdict-labelled set out of training. The builder holds out whole ideas and rejects overlapping verdict IDs. Synthetic fixtures do not satisfy these requirements.
+`data/snapshots/real_cards.jsonl` currently contains 3,088 source-backed cards: 1,823 GitHub and 1,265 Hacker News. A third source is still needed for the planned 3+ source coverage. The reviewed scorer dataset contains 384 rows (252 training, 132 held out), and `eval/results/training_run.json` records the completed three-epoch QLoRA run on a Tesla T4. Training loss and held-out token loss are recorded there; they are not the task-level comparison metrics.
 
-On a Colab/Kaggle GPU runtime, install `jobs/finetune/requirements-colab.txt`, upload the curated dataset and matching KB snapshot, then run:
+The latest base/adapter evaluation attempt is in `eval/results/finetune_comparison.json`. It failed on all 132 inference examples for both local models, so it has no MAE or valid-output measurements; the hosted model was not configured. The evaluator has local uncommitted fixes for T4 inference and Transformers 5 tokenization/error reporting. Re-run it after those fixes are committed and the report should be updated with the successful measurements. Do not describe the failed report as a completed comparison.
 
-```bash
-python jobs/finetune/build_dataset.py --input reviewed_examples.jsonl --snapshot kb_snapshot.jsonl --output-dir prepared
-python jobs/finetune/train_lora.py --train-file prepared/train.jsonl --eval-file prepared/test.jsonl --manifest prepared/manifest.json --base-model MODEL_ID --out-dir adapter
-```
-
-Run [`jobs/finetune/evaluate_models.py`](jobs/finetune/evaluate_models.py) with explicit base model, saved adapter, and hosted model/API configuration to compare the same reviewed test examples. It records observed agreement/error, valid JSON/schema output, grounded evidence IDs, latency, and cost only when rates are provided. Keep provider keys in runtime secrets. `eval/results/finetune_comparison.json` currently says `not_run`; no training or model comparison result is claimed.
+For the Colab/Kaggle commands and dataset format, see [`jobs/finetune/README.md`](jobs/finetune/README.md). Keep API keys in runtime secrets and model weights outside Git. The fine-tuning comparison can run locally without a hosted key, but that report must say `measured_local_only` until a hosted model is actually evaluated.
 
 ## AgenticOps
 
@@ -61,4 +56,4 @@ No cluster rollout, smoke test against a cluster, or rollback demo is claimed by
 
 ## Current evidence and limitations
 
-The seed-card snapshot contains placeholder `.example` URLs and is synthetic, not collected source evidence. The existing verdict label set is provisional. Training, hosted-model evaluation, and independent label reconciliation still require real collected sources and human work. A GPU runtime and working Kubernetes/Jenkins environment are also external prerequisites. Record only completed work in the contribution table and AI usage log, and attach actual run output/screenshots to the submission.
+The seed-card snapshot contains placeholder `.example` URLs and is synthetic, not collected source evidence; use the separate real snapshot for source-backed work. The real snapshot currently has only GitHub and Hacker News cards. The verdict label set remains provisional and needs independent review/reconciliation. The local fine-tuning comparison failed and the hosted comparison was not run. No Jenkins/cluster rollout, smoke test, rollback, or NetworkPolicy enforcement demo is claimed. Record only completed work in the contribution table and AI usage log, and attach actual run output/screenshots to the submission.
