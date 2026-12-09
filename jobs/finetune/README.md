@@ -35,16 +35,15 @@ About one third of the human-reviewed idea IDs are held out deterministically, b
 
    Training saves the adapter, a merged model, `training_run.json` with the actual library versions, GPU, model revision, settings, duration, and trainer metrics. Keep model weights outside Git.
 
-4. Set `HOSTED_LLM_BASE_URL` and `HOSTED_LLM_API_KEY` through the runtime's secret manager. Supply the provider's current input/output price per 1,000 tokens if cost reporting is required. Then run all three models on the same reviewed test split:
+4. Run the base-versus-adapter evaluation on the same reviewed test split. This local comparison works without a hosted API key:
 
    ```bash
    python jobs/finetune/evaluate_models.py \
      --base-model Qwen/Qwen2.5-1.5B-Instruct \
      --adapter /content/drive/MyDrive/idea-generator-models/scorer-v2/merged \
-     --hosted-model YOUR_PROVIDER_MODEL_ID \
      --output eval/results/finetune_comparison.json
    ```
 
-   `HOSTED_INPUT_COST_USD_PER_1K_TOKENS` and `HOSTED_OUTPUT_COST_USD_PER_1K_TOKENS` are read only when supplied. `HF_COMPUTE_COST_USD_PER_HOUR` optionally records local GPU compute cost. Missing prices produce `null` cost values, never guessed costs. The report measures MAE, within-one-point rate, JSON syntax/schema validity, real evidence-ID rate, latency, and cost when configured. It also selects a real paired example where fine-tuning did not improve the score, if one occurred.
+   To include a hosted model, also set `HOSTED_LLM_BASE_URL` and `HOSTED_LLM_API_KEY` through the runtime's secret manager, then pass `--hosted-model YOUR_PROVIDER_MODEL_ID`. The report marks an omitted hosted run as `hosted_not_configured` and labels its overall status `measured_local_only`. `HOSTED_INPUT_COST_USD_PER_1K_TOKENS` and `HOSTED_OUTPUT_COST_USD_PER_1K_TOKENS` are read only when supplied. `HF_COMPUTE_COST_USD_PER_HOUR` optionally records local GPU compute cost. Missing prices produce `null` cost values, never guessed costs. The report measures MAE, within-one-point rate, JSON syntax/schema validity, real evidence-ID rate, latency, and cost when configured. It also selects a real paired example where fine-tuning did not improve the score, if one occurred.
 
-The evaluation refuses fewer than 60 reviewed rows, missing KB evidence IDs, and placeholder `.example` URLs. Until real source cards, the reviewed examples, a GPU run, and a hosted endpoint are available, no benchmark report should be described as measured.
+The evaluation refuses fewer than 60 reviewed rows, missing KB evidence IDs, and placeholder `.example` URLs. Local base-versus-adapter results are measured when the GPU run and evaluation complete; the hosted comparison must remain marked unconfigured until a valid endpoint and API key are supplied.

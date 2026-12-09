@@ -95,9 +95,18 @@ class LocalRunner:
 
         self.torch = torch
         self.tokenizer = AutoTokenizer.from_pretrained(model_name_or_path)
+        if torch.cuda.is_available():
+            compute_capability, _ = torch.cuda.get_device_capability(0)
+            model_dtype = (
+                torch.bfloat16
+                if compute_capability >= 8 and torch.cuda.is_bf16_supported()
+                else torch.float16
+            )
+        else:
+            model_dtype = "auto"
         self.model = AutoModelForCausalLM.from_pretrained(
             model_name_or_path,
-            torch_dtype="auto",
+            torch_dtype=model_dtype,
             device_map="auto",
         )
         if adapter_path:
@@ -181,13 +190,17 @@ def _score(raw: str, allowed_ids: set[str]) -> tuple[dict[str, Any] | None, bool
     if (
         isinstance(score, bool)
         or not isinstance(score, float | int)
-        or not 0 <= score <= 5
-        or isinstance(confidence, bool)
-        or not isinstance(confidence, float | int)
-        or not 0 <= confidence <= 1
+        or not 1 <= score <= 5
+        or (
+            confidence is not None
+            and (
+                isinstance(confidence, bool)
+                or not isinstance(confidence, float | int)
+                or not 0 <= confidence <= 1
+            )
+        )
         or not isinstance(citations, list)
-        or not isinstance(value.get("reason"), str)
-        or not value["reason"].strip()
+        or (value.get("reason") is not None and not isinstance(value.get("reason"), str))
     ):
         return None, False
     grounded = bool(citations) and all(isinstance(item, str) and item in allowed_ids for item in citations)
@@ -305,13 +318,23 @@ def main() -> None:
     parser.add_argument("--snapshot", type=Path, default=ROOT / "data/snapshots/real_cards.jsonl")
     parser.add_argument("--base-model", required=True, help="Hugging Face model ID or local directory")
     parser.add_argument("--adapter", required=True, help="Fine-tuned PEFT adapter or merged model directory")
-    parser.add_argument("--hosted-model", required=True, help="Model ID at the OpenAI-compatible endpoint")
+    parser.add_argument(
+        "--hosted-model",
+        default=os.getenv("HOSTED_LLM_MODEL"),
+        help="Optional model ID at the OpenAI-compatible endpoint",
+    )
     parser.add_argument("--hosted-base-url", default=os.getenv("HOSTED_LLM_BASE_URL"))
     parser.add_argument("--output", type=Path, default=ROOT / "eval/results/finetune_comparison.json")
     args = parser.parse_args()
 
-    if not args.hosted_base_url or not os.getenv("HOSTED_LLM_API_KEY"):
-        raise SystemExit("Set HOSTED_LLM_BASE_URL and HOSTED_LLM_API_KEY for hosted-model evaluation.")
+    hosted_api_key = os.getenv("HOSTED_LLM_API_KEY")
+    hosted_configured = bool(args.hosted_model and args.hosted_base_url and hosted_api_key)
+    hosted_partially_configured = bool(args.hosted_model or args.hosted_base_url or hosted_api_key)
+    if hosted_partially_configured and not hosted_configured:
+        raise SystemExit(
+            "Hosted evaluation needs HOSTED_LLM_BASE_URL, HOSTED_LLM_API_KEY, "
+            "and --hosted-model (or HOSTED_LLM_MODEL). Omit all three to run local models only."
+        )
     rows = _read_reviewed_test(args.test, args.snapshot)
     base_report, base_rows = evaluate_model(
         args.base_model, LocalRunner(args.base_model), rows
@@ -323,15 +346,22 @@ def main() -> None:
         else LocalRunner(args.adapter)
     )
     tuned_report, tuned_rows = evaluate_model(args.adapter, tuned_runner, rows)
-    hosted_report, _ = evaluate_model(
-        args.hosted_model,
-        HostedRunner(args.hosted_model, args.hosted_base_url, os.environ["HOSTED_LLM_API_KEY"]),
-        rows,
-    )
+    if hosted_configured:
+        hosted_report, _ = evaluate_model(
+            args.hosted_model,
+            HostedRunner(args.hosted_model, args.hosted_base_url or "", hosted_api_key or ""),
+            rows,
+        )
+    else:
+        hosted_report = {"model": "hosted_not_configured", "n": 0, "status": "not_run"}
     output = {
-        "status": "measured_with_errors"
-        if any(item["error_count"] for item in (base_report, tuned_report, hosted_report))
-        else "measured",
+        "status": (
+            "measured_with_errors"
+            if any(item.get("error_count", 0) for item in (base_report, tuned_report, hosted_report))
+            else "measured"
+            if hosted_configured
+            else "measured_local_only"
+        ),
         "generated_at": datetime.now(UTC).isoformat(),
         "test_examples_count": len(rows),
         "human_checked_count": sum(row.get("human_checked") is True for row in rows),

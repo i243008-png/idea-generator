@@ -143,7 +143,10 @@ def train(
         tokenizer.pad_token = tokenizer.eos_token
     tokenizer.padding_side = "right"
 
-    use_bf16 = bool(torch.cuda.is_bf16_supported())
+    # Some CUDA stacks report BF16 as supported on T4 (sm_75), but TRL's
+    # chunked log-probability backward kernel requires sm_80 or newer.
+    compute_capability, _ = torch.cuda.get_device_capability(0)
+    use_bf16 = compute_capability >= 8 and bool(torch.cuda.is_bf16_supported())
     compute_dtype = torch.bfloat16 if use_bf16 else torch.float16
     quantization = BitsAndBytesConfig(
         load_in_4bit=True,
@@ -179,6 +182,10 @@ def train(
     output_dir.mkdir(parents=True, exist_ok=True)
     config_values: dict[str, Any] = {
         "output_dir": str(output_dir / "checkpoints"),
+        # SFTConfig may default to BF16 even when the model uses FP16. Set both
+        # flags explicitly so T4-class GPUs do not select BF16 in the trainer.
+        "bf16": use_bf16,
+        "fp16": not use_bf16,
         "num_train_epochs": HYPERPARAMS["epochs"],
         "per_device_train_batch_size": HYPERPARAMS["batch_size"],
         "per_device_eval_batch_size": HYPERPARAMS["batch_size"],
