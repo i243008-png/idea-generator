@@ -8,7 +8,13 @@ os.environ["DISABLE_EXTERNAL_STORES"] = "1"
 
 from fastapi.testclient import TestClient
 
-from schemas.models import ComputeTier, DimensionName, DimensionScore, GoalType, StudentProfile, VerdictInput
+from schemas.models import (
+    DimensionName,
+    DimensionScore,
+    GoalType,
+    StudentProfile,
+    VerdictInput,
+)
 from services.data.routes import app
 from services.verdict.engine import evaluate_verdict
 

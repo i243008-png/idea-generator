@@ -126,6 +126,7 @@ async def _m2_request(method: str, path: str, json_body: Any = None, params: Any
     if _inprocess_mode():
         os.environ["DISABLE_EXTERNAL_STORES"] = "1"
         from fastapi.testclient import TestClient
+
         from services.data.routes import app as data_app
 
         with TestClient(data_app) as tc:
@@ -146,6 +147,7 @@ async def _m3_request(method: str, path: str, json_body: Any = None) -> dict[str
         os.environ["ORCHESTRATOR_INPROCESS"] = "1"
         os.environ["DISABLE_EXTERNAL_STORES"] = "1"
         from fastapi.testclient import TestClient
+
         from services.orchestrator.main import app as orch_app
 
         with TestClient(orch_app) as tc:
@@ -164,6 +166,7 @@ async def _m3_request(method: str, path: str, json_body: Any = None) -> dict[str
 async def _m13_get(path: str) -> dict[str, Any]:
     if _inprocess_mode():
         from fastapi.testclient import TestClient
+
         from services.agentops.main import app as ops_app
 
         with TestClient(ops_app) as tc:
