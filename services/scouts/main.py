@@ -188,7 +188,7 @@ async def scout_source(source: str, query: str, limit: int = 10) -> tuple[list[I
         if source == "hn":
             res = await _fetch_via_m5(
                 "https://hn.algolia.com/api/v1/search",
-                {"query": query, "tags": "story", "hitsPerPage": limit},
+                {"query": query, "tags": "(ask_hn,show_hn)", "hitsPerPage": limit},
             )
             return filter_quality_cards(_normalize_hn(res.get("data", {}).get("hits", []), query)), None
         if source == "github":
