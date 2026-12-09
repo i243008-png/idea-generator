@@ -22,7 +22,7 @@ Describe the Discover and Validate workflows and modules M1–M14, including M6i
 
 - The combined reviewed set has 384 source-backed rows; `dataset_manifest.json` records a 252-row training split and a 132-row held-out split, all 132 marked human checked.
 - `eval/results/training_run.json` records the completed 3-epoch QLoRA training run on a Tesla T4 (train loss 0.0593, token-level eval loss 0.0356). These are training metrics, not evidence that the model scores ideas accurately.
-- The latest comparison report records 132 failed inference calls for both the base and adapted models; MAE is null and hosted evaluation was not configured. The run is not a successful measured comparison. The local evaluator has uncommitted fixes that must be reviewed, tested, and rerun before replacing this report.
+- The measured local report processes 132 reviewed examples. The base model had 0% valid output and no MAE; the adapter had 100% valid output, 96.97% grounded-evidence rate, MAE 1.26, and 56.82% within one point. Hosted evaluation was not configured. Since the base produced no scorable outputs, do not claim an accuracy improvement over it.
 
 ## 5. AgenticOps and guardrails (M12/M13)
 
@@ -36,5 +36,5 @@ Docker, Kubernetes, GitHub Actions, and Jenkins configuration is present. Jenkin
 
 Latest local checks: `python -m pytest services eval -q` (33 passed); assigned-scope Ruff (passed); assigned-scope mypy (28 source files, passed); UI tests (2 passed); UI build (passed). Whole-repository Ruff still reports six findings in data/gateway/scouts. These checks ran against the local working tree and are not CI evidence.
 
-Still required: third source integration and saved real-snapshot retrieval results; successful base/adapter evaluation (and hosted comparison only if a key/provider is available); independent verdict-label review and reconciliation with Hafsa; Jenkins and disposable-cluster demonstrations; actual screenshots; Maha's review of the AI usage and contribution drafts; final report assembly and signatures. Earlier CI/lint/type results listed above are historical and need rerunning after current evaluator changes.
+Still required: third source integration and saved real-snapshot retrieval results; investigate why the base model produces no valid outputs and rerun a comparable base/adapter evaluation; hosted comparison only if a key/provider becomes available; independent verdict-label review and reconciliation with Hafsa; Jenkins and disposable-cluster demonstrations; actual screenshots; Maha's review of the AI usage and contribution drafts; final report assembly and signatures. The focused fine-tuning tests (2 passed) and `ruff check jobs/finetune` have passed; the broader historical checks should be rerun before submission.
 
