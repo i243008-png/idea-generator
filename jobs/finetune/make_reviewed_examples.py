@@ -20,7 +20,6 @@ def main() -> None:
         "--out", type=Path, default=ROOT / "data/finetune/reviewed_examples_hafsa.jsonl"
     )
     parser.add_argument("--reviewer", default="Hafsa")
-    parser.add_argument("--confidence", type=float, default=0.8)
     parser.add_argument("--min-evidence", type=int, default=2)
     args = parser.parse_args()
 
@@ -28,12 +27,13 @@ def main() -> None:
     cards = {c["id"]: c for c in (json.loads(x) for x in lines if x.strip())}
 
     rows: list[dict[str, object]] = []
-    ideas = dropped = 0
+    ideas = dropped = scored = 0
     for sheet in SHEETS:
         with (args.labels_dir / sheet).open(encoding="utf-8-sig", newline="") as handle:
             for row in csv.DictReader(handle):
                 if row["checked_by_hafsa"] != "yes":
                     continue
+                scored += 1
                 evidence = []
                 for i in (1, 2, 3):
                     card = cards.get(row[f"ev{i}_id"])
@@ -52,20 +52,14 @@ def main() -> None:
                     continue
                 ideas += 1
                 for dim in DIMENSIONS:
-                    score = float(row[dim])
                     rows.append(
                         {
                             "idea_id": f"hafsa_idea_{row['row']}",
                             "idea_title": row["idea_name"],
                             "idea_description": row["idea_text"],
                             "dimension": dim,
-                            "score": score,
-                            "confidence": args.confidence,
+                            "score": float(row[dim]),
                             "evidence": evidence,
-                            "reason": (
-                                f"{args.reviewer} scored {dim} {score:g} out of 5 "
-                                f"from the cited evidence using rubric {dim}@v3."
-                            ),
                             "label_source": "human",
                             "human_checked": True,
                             "checked_by": args.reviewer,
@@ -76,8 +70,10 @@ def main() -> None:
     args.out.write_text(
         "\n".join(json.dumps(r, ensure_ascii=False) for r in rows) + "\n", encoding="utf-8"
     )
-    print(f"ideas kept: {ideas}, ideas dropped (too little evidence): {dropped}")
-    print(f"wrote {len(rows)} rows to {args.out}")
+    print(f"rows scored by {args.reviewer}: {scored}")
+    print(f"ideas dropped (insufficient evidence): {dropped}")
+    print(f"ideas kept: {ideas}")
+    print(f"rows written: {len(rows)} to {args.out}")
 
 
 if __name__ == "__main__":
