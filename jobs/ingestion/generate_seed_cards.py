@@ -1,4 +1,4 @@
-"""Generate a realistic, deterministic 1,560-card snapshot across 4 sources and 12 niches."""
+"""Generate a synthetic placeholder fixture; these cards are not fetched source evidence."""
 
 from __future__ import annotations
 

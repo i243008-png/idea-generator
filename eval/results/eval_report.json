@@ -1,0 +1,81 @@
+{
+  "baseline_definition": "The before_tuning thresholds are a fixed, explicit comparator, not measured model results.",
+  "before_tuning": {
+    "thresholds": {
+      "T_go": 75.0,
+      "T_no": 45.0,
+      "floor": 1.0,
+      "min_confidence": 0.5
+    },
+    "total": 16,
+    "correct": 14,
+    "accuracy": 0.875,
+    "false_go_on_human_nogo": 0,
+    "confusion_matrix": {
+      "GO": {
+        "GO": 5,
+        "PIVOT": 1,
+        "NO-GO": 0,
+        "INSUFFICIENT_EVIDENCE": 0
+      },
+      "PIVOT": {
+        "GO": 0,
+        "PIVOT": 3,
+        "NO-GO": 0,
+        "INSUFFICIENT_EVIDENCE": 0
+      },
+      "NO-GO": {
+        "GO": 0,
+        "PIVOT": 1,
+        "NO-GO": 4,
+        "INSUFFICIENT_EVIDENCE": 0
+      },
+      "INSUFFICIENT_EVIDENCE": {
+        "GO": 0,
+        "PIVOT": 0,
+        "NO-GO": 0,
+        "INSUFFICIENT_EVIDENCE": 2
+      }
+    }
+  },
+  "after_tuning": {
+    "thresholds": {
+      "T_go": 70.0,
+      "T_no": 50.0,
+      "floor": 1.5,
+      "min_confidence": 0.5
+    },
+    "total": 16,
+    "correct": 16,
+    "accuracy": 1.0,
+    "false_go_on_human_nogo": 0,
+    "confusion_matrix": {
+      "GO": {
+        "GO": 6,
+        "PIVOT": 0,
+        "NO-GO": 0,
+        "INSUFFICIENT_EVIDENCE": 0
+      },
+      "PIVOT": {
+        "GO": 0,
+        "PIVOT": 3,
+        "NO-GO": 0,
+        "INSUFFICIENT_EVIDENCE": 0
+      },
+      "NO-GO": {
+        "GO": 0,
+        "PIVOT": 0,
+        "NO-GO": 5,
+        "INSUFFICIENT_EVIDENCE": 0
+      },
+      "INSUFFICIENT_EVIDENCE": {
+        "GO": 0,
+        "PIVOT": 0,
+        "NO-GO": 0,
+        "INSUFFICIENT_EVIDENCE": 2
+      }
+    }
+  },
+  "measurement_status": "measured",
+  "label_status": "provisional_unverified_labels: no independently recorded label review or reconciliation"
+}

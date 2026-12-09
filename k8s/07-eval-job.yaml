@@ -1,0 +1,18 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: eval-harness
+  namespace: idea-validator
+spec:
+  backoffLimit: 1
+  template:
+    metadata:
+      labels: { app: verdict }
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: eval
+          image: localhost:5000/idea-verdict:v1.0.0
+          command: ["python", "-m", "eval.verdicts.run_eval"]
+          envFrom: [{ configMapRef: { name: app-env } }]
+

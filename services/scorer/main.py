@@ -10,7 +10,7 @@ import httpx
 from pydantic import ValidationError
 
 from schemas.models import DimensionName, DimensionScore, ScoreRequest
-from services.common.config import load_rubric
+from services.common.config import load_prompt_registry, load_rubric
 from services.common.llm_client import LLMClient
 from services.common.service_app import create_service_app
 
@@ -146,14 +146,18 @@ def _validate_and_ground(
 async def score_dimension(req: ScoreRequest) -> DimensionScore:
     metrics.inc("score_requests_total")
     rubric = load_rubric(req.dimension.value)
+    prompt_registry = load_prompt_registry()
     ev_text = " ".join(f"[{e.evidence_id}] {e.quote}" for e in req.evidence[:5])
-    prompt = (
-        f"Score the idea on {req.dimension.value} using rubric {req.dimension.value}@v{rubric['version']}.\n"
-        f"ANCHORS: {json.dumps(rubric['anchors'])}\n"
-        f"IDEA: {req.idea_title} - {req.idea_description}\n"
-        f"FEATURES: {json.dumps(req.features)}\n"
-        f"EVIDENCE: {ev_text}"
+    prompt = prompt_registry["prompt_templates"]["scorer_user"].format(
+        dimension=req.dimension.value,
+        rubric_version=f"{req.dimension.value}@v{rubric['version']}",
+        anchors=json.dumps(rubric["anchors"]),
+        idea_title=req.idea_title,
+        idea_description=req.idea_description,
+        features=json.dumps(req.features),
+        evidence=ev_text,
     )
+    system_prompt = prompt_registry["prompt_templates"]["scorer_system"]
 
     # Attempt 1 (+1 retry) on local LoRA server if configured
     if LOCAL_MODEL_URL:
@@ -170,7 +174,7 @@ async def score_dimension(req: ScoreRequest) -> DimensionScore:
         metrics.inc("hosted_fallback_total")
         logger.warning(json.dumps({"event": "scorer_fallback", "dimension": req.dimension.value}))
         fallback_resp = await llm_client.chat_json(
-            system_prompt="Reply with valid JSON: score, confidence, evidence_ids, reason.",
+            system_prompt=system_prompt,
             user_prompt=prompt,
             fallback_fn=lambda: _heuristic_rubric_score(req, rubric),
         )
@@ -182,7 +186,7 @@ async def score_dimension(req: ScoreRequest) -> DimensionScore:
     # If hosted LLM is explicitly configured without local server, optionally blend or use local surrogate
     if os.getenv("SCORER_USE_HOSTED", "0") == "1" and llm_client.is_configured:
         resp = await llm_client.chat_json(
-            system_prompt="Reply with valid JSON: score, confidence, evidence_ids, reason.",
+            system_prompt=system_prompt,
             user_prompt=prompt,
             fallback_fn=lambda: _heuristic_rubric_score(req, rubric),
         )

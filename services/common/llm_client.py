@@ -32,9 +32,9 @@ class LLMClient:
         model: str | None = None,
         timeout_s: float = 15.0,
     ) -> None:
-        self.base_url = (base_url or os.getenv("HOSTED_LLM_BASE_URL", "") or "").rstrip("/")
-        self.api_key = api_key if api_key is not None else os.getenv("HOSTED_LLM_API_KEY", "")
-        self.model = model or os.getenv("HOSTED_LLM_MODEL", "gpt-4o-mini") or "gpt-4o-mini"
+        self.base_url = (base_url or os.getenv("HOSTED_LLM_BASE_URL") or "").rstrip("/")
+        self.api_key = api_key if api_key is not None else (os.getenv("HOSTED_LLM_API_KEY") or "")
+        self.model = model or os.getenv("HOSTED_LLM_MODEL") or "gpt-4o-mini"
         self.timeout_s = timeout_s
 
     @property

@@ -1,4 +1,4 @@
-﻿"""Batch 2 label sheet: stricter evidence, no AI-drafted scores."""
+"""Batch 2 label sheet: stricter evidence, no AI-drafted scores."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ def owner(card: dict) -> str:
 
 
 def repo(card: dict) -> str:
-    return card["name"].split("/")[-1].lower()
+    return str(card["name"]).split("/")[-1].lower()
 
 
 def is_idea(card: dict) -> bool:

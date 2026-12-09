@@ -32,7 +32,11 @@ from schemas.models import (
     WhatIfRequest,
     utc_now_iso,
 )
-from services.common.config import load_budgets_config
+from services.common.config import (
+    load_budgets_config,
+    load_prompt_registry,
+    load_verdict_config,
+)
 from services.common.service_app import create_service_app
 
 M2_DATA_URL = os.getenv("M2_DATA_URL", "http://data-service:8000").rstrip("/")
@@ -122,7 +126,7 @@ async def _emit_step(
     inp: Any = "",
     out: Any = "",
     cost_usd: float = 0.002,
-    latency_ms: int = 25,
+    latency_ms: int | None = None,
     cache_hit: bool = False,
 ) -> None:
     run.step_count += 1
@@ -149,11 +153,19 @@ async def _emit_step(
         tool=tool,
         input=inp,
         output=out,
-        tokens_in=120,
-        tokens_out=45,
+        tokens_in=0,
+        tokens_out=0,
+        tokens_basis="unmeasured",
         cost_usd=cost_usd,
+        cost_basis="estimated",
         latency_ms=latency_ms,
-        model="orchestrator-sm@v1",
+        latency_basis="measured" if latency_ms is not None else "unmeasured",
+        model=None,
+        prompt_version=(
+            load_prompt_registry()["prompt_version"] if agent == "parallel_scorers" else None
+        ),
+        rubric_version=load_verdict_config()["rubrics_version"],
+        engine_version=load_verdict_config()["engine_version"],
         cache_hit=cache_hit,
     )
     if _inprocess_mode():
@@ -230,7 +242,7 @@ async def _ideate(
     pool: list[EvidenceItem],
     max_ideas: int,
 ) -> dict[str, Any]:
-    payload = {
+    payload: dict[str, Any] = {
         "profile": profile.model_dump(),
         "niche_wish": niche_wish,
         "niches": niches,
@@ -253,7 +265,7 @@ async def _validate_agents(
     evidence: list[EvidenceItem],
     trend_growth: float = 0.15,
 ) -> dict[str, Any]:
-    payload = {
+    payload: dict[str, Any] = {
         "idea_title": title,
         "idea_description": description,
         "estimated_hours": estimated_hours,
@@ -427,7 +439,7 @@ async def _execute_validate_pipeline(run: RunState, deep_search_approved: bool =
         tool="search_kb",
         out={"count": len(evidence)},
         cost_usd=0.002,
-        latency_ms=max(5, int((time.perf_counter() - t0) * 1000)),
+        latency_ms=int((time.perf_counter() - t0) * 1000),
     )
 
     # 6. Parallel 4+2 Validation Scorers (M9 -> M10)
@@ -443,7 +455,7 @@ async def _execute_validate_pipeline(run: RunState, deep_search_approved: bool =
         "Executed 6 dimension rubric scorers in parallel via M10.",
         tool="m9_validate",
         cost_usd=0.008,
-        latency_ms=max(10, int((time.perf_counter() - t1) * 1000)),
+        latency_ms=int((time.perf_counter() - t1) * 1000),
     )
 
     # 7. Deterministic Verdict Engine (M11)
@@ -771,6 +783,7 @@ async def challenge_idea_claim(idea_id: str, body: ChallengeIdeaBody) -> Challen
     user_id, title, v_in, pool = stored
 
     c_req = body.challenge
+    challenge_started = time.perf_counter()
     if _inprocess_mode():
         from services.critic.main import CheckClaimsRequest, ClaimItem, check_claims
 
@@ -815,7 +828,7 @@ async def challenge_idea_claim(idea_id: str, body: ChallengeIdeaBody) -> Challen
     else:
         updated = await _compute_verdict(v_in)
 
-    return ChallengeResponse(
+    response = ChallengeResponse(
         idea_id=idea_id,
         dimension=c_req.dimension,
         claim=c_req.claim,
@@ -823,6 +836,24 @@ async def challenge_idea_claim(idea_id: str, body: ChallengeIdeaBody) -> Challen
         reason=item["reason"],
         updated_verdict=updated,
     )
+    await _emit_step(
+        _runs.get(v_in.run_id) or RunState(
+            run_id=v_in.run_id,
+            user_id=user_id,
+            workflow="validate",
+            status=RunStatus.COMPLETED,
+            profile=v_in.profile,
+            request_data={},
+        ),
+        "critic_challenge",
+        TraceKind.DECISION,
+        "Checked a user challenge and recalculated the deterministic verdict.",
+        tool="m12_critic",
+        inp={"claim": c_req.claim, "evidence_ids": c_req.evidence_ids},
+        out=response.model_dump(mode="json"),
+        latency_ms=round((time.perf_counter() - challenge_started) * 1000),
+    )
+    return response
 
 
 @app.post("/ideas/{idea_id}/whatif", response_model=VerdictResult)
@@ -832,6 +863,7 @@ async def run_what_if(idea_id: str, body: WhatIfIdeaBody) -> VerdictResult:
         raise HTTPException(status_code=404, detail="Idea state not found")
     user_id, title, v_in, pool = stored
 
+    whatif_started = time.perf_counter()
     if _inprocess_mode():
         from services.verdict.engine import apply_what_if
 
@@ -847,5 +879,23 @@ async def run_what_if(idea_id: str, body: WhatIfIdeaBody) -> VerdictResult:
     _idea_latest_input[idea_id] = (user_id, title, v_in_next, pool)
     await _save_verdict_m2(
         user_id, title, v_in.idea_description, "own", v_next, v_in.profile.profile_version
+    )
+    await _emit_step(
+        _runs.get(v_in.run_id) or RunState(
+            run_id=v_in.run_id,
+            user_id=user_id,
+            workflow="validate",
+            status=RunStatus.COMPLETED,
+            profile=v_in.profile,
+            request_data={},
+        ),
+        "whatif_engine",
+        TraceKind.DECISION,
+        "Recalculated the deterministic verdict for a what-if scenario.",
+        tool="m11_verdict",
+        inp=body.whatif.model_dump(mode="json"),
+        out=v_next.model_dump(mode="json"),
+        cost_usd=0.0,
+        latency_ms=round((time.perf_counter() - whatif_started) * 1000),
     )
     return v_next

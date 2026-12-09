@@ -1,0 +1,45 @@
+{
+  "status": "measured_local_only",
+  "generated_at": "2026-12-09T19:36:01.537201+00:00",
+  "test_examples_count": 132,
+  "human_checked_count": 132,
+  "comparison": [
+    {
+      "model": "Qwen/Qwen2.5-1.5B-Instruct",
+      "n": 132,
+      "json_syntax_rate": 0.29545454545454547,
+      "valid_json_rate": 0.0,
+      "real_evidence_id_rate": 0.0,
+      "error_count": 0,
+      "mae": null,
+      "within_1_point_rate": null,
+      "mean_latency_ms": 3994.5110144242403,
+      "mean_cost_usd": null,
+      "cost_measurement": "not_configured"
+    },
+    {
+      "model": "/content/scorer-v2/adapter",
+      "n": 132,
+      "json_syntax_rate": 1.0,
+      "valid_json_rate": 1.0,
+      "real_evidence_id_rate": 0.9696969696969697,
+      "error_count": 0,
+      "mae": 1.2575757575757576,
+      "within_1_point_rate": 0.5681818181818182,
+      "mean_latency_ms": 2999.5858544242383,
+      "mean_cost_usd": null,
+      "cost_measurement": "not_configured"
+    },
+    {
+      "model": "hosted_not_configured",
+      "n": 0,
+      "status": "not_run"
+    }
+  ],
+  "fine_tuning_non_improvement_example": null,
+  "notes": [
+    "Latency is measured per inference call and excludes model loading.",
+    "Local model cost is null unless HF_COMPUTE_COST_USD_PER_HOUR is configured.",
+    "Hosted cost is null unless both HOSTED_INPUT_COST_USD_PER_1K_TOKENS and HOSTED_OUTPUT_COST_USD_PER_1K_TOKENS are configured."
+  ]
+}

@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import base64
+import hashlib
+import hmac
+import json
 import os
 import time
 from collections import defaultdict, deque
 from typing import Any
 
 import httpx
-import jwt
 from fastapi import Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -57,9 +60,43 @@ def _check_rate_limit(client_ip: str) -> None:
     q.append(now)
 
 
+def _b64u_encode(raw: bytes) -> str:
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
+
+
+def _b64u_decode(val: str) -> bytes:
+    pad = "=" * (-len(val) % 4)
+    return base64.urlsafe_b64decode(val + pad)
+
+
 def _create_token(user_id: str, email: str) -> str:
-    payload = {"sub": user_id, "email": email, "iat": int(time.time()), "exp": int(time.time()) + 86400}
-    return str(jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALG))
+    header = _b64u_encode(json.dumps({"alg": JWT_ALG, "typ": "JWT"}, separators=(",", ":")).encode())
+    payload = _b64u_encode(
+        json.dumps(
+            {"sub": user_id, "email": email, "iat": int(time.time()), "exp": int(time.time()) + 86400},
+            separators=(",", ":"),
+        ).encode()
+    )
+    signing_input = f"{header}.{payload}".encode("ascii")
+    sig = _b64u_encode(hmac.new(JWT_SECRET.encode("utf-8"), signing_input, hashlib.sha256).digest())
+    return f"{header}.{payload}.{sig}"
+
+
+def _decode_token(token: str) -> dict[str, Any]:
+    parts = token.split(".")
+    if len(parts) != 3:
+        raise ValueError("Malformed JWT")
+    header_b64, payload_b64, sig_b64 = parts
+    signing_input = f"{header_b64}.{payload_b64}".encode("ascii")
+    expected_sig = _b64u_encode(
+        hmac.new(JWT_SECRET.encode("utf-8"), signing_input, hashlib.sha256).digest()
+    )
+    if not hmac.compare_digest(sig_b64, expected_sig):
+        raise ValueError("Invalid signature")
+    payload = json.loads(_b64u_decode(payload_b64))
+    if int(payload.get("exp", 0)) < int(time.time()):
+        raise ValueError("Token expired")
+    return dict(payload)
 
 
 def get_current_user(
@@ -70,9 +107,9 @@ def get_current_user(
     if not creds:
         raise HTTPException(status_code=401, detail="Missing bearer token")
     try:
-        decoded = jwt.decode(creds.credentials, JWT_SECRET, algorithms=[JWT_ALG])
+        decoded = _decode_token(creds.credentials)
         return {"user_id": str(decoded["sub"]), "email": str(decoded["email"])}
-    except jwt.PyJWTError as exc:
+    except Exception as exc:
         raise HTTPException(status_code=401, detail="Invalid or expired token") from exc
 
 

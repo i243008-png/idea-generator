@@ -13,6 +13,7 @@ from typing import Any
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import PlainTextResponse
+from starlette.middleware.base import RequestResponseEndpoint
 
 
 class MetricsRegistry:
@@ -89,7 +90,9 @@ def create_service_app(
     )
 
     @app.middleware("http")
-    async def record_request_metrics(request: Request, call_next: Callable[[Request], Any]) -> Response:
+    async def record_request_metrics(
+        request: Request, call_next: RequestResponseEndpoint
+    ) -> Response:
         start = time.perf_counter()
         metrics.inc("http_requests_total")
         try:

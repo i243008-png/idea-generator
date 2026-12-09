@@ -225,10 +225,16 @@ class TraceRecord(BaseModel):
     output: Any = ""
     tokens_in: int = 0
     tokens_out: int = 0
+    tokens_basis: str = "unmeasured"
     cost_usd: float = 0.0
-    latency_ms: int = 0
+    cost_basis: str = "unmeasured"
+    latency_ms: int | None = None
+    latency_basis: str = "unmeasured"
     retries: int = 0
     model: str | None = None
+    prompt_version: str | None = None
+    rubric_version: str | None = None
+    engine_version: str | None = None
     cache_hit: bool = False
     error: str | None = None
     ts: str = Field(default_factory=utc_now_iso)

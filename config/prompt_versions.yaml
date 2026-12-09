@@ -1,0 +1,12 @@
+prompt_version: "p1"
+prompt_registry:
+  scorer_system: "scorer-system@p1"
+  scorer_user: "scorer-user@p1"
+prompt_templates:
+  scorer_system: "Reply with valid JSON only, using the keys score, confidence, evidence_ids, and reason. Use only the supplied rubric, idea, features, and evidence."
+  scorer_user: |-
+    Score the idea on {dimension} using rubric {rubric_version}.
+    ANCHORS: {anchors}
+    IDEA: {idea_title} - {idea_description}
+    FEATURES: {features}
+    EVIDENCE: {evidence}

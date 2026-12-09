@@ -39,7 +39,8 @@ export const AgentOpsView: React.FC<Props> = ({ token, lastRunId }) => {
       {dash && (
         <div className="metrics-strip">
           <div><span className="label">Total Runs</span><strong>{dash.total_runs}</strong></div>
-          <div><span className="label">Avg Cost / Verdict</span><strong>${dash.avg_cost_per_verdict_usd}</strong></div>
+          <div><span className="label">Avg Cost / Verdict ({dash.cost_measurement})</span><strong>{dash.avg_cost_per_verdict_usd == null ? "—" : `$${dash.avg_cost_per_verdict_usd}`}</strong></div>
+          <div><span className="label">Measured Agent Latency</span><strong>{Object.keys(dash.latency_per_agent_ms || {}).length ? Object.entries(dash.latency_per_agent_ms).map(([agent, ms]) => `${agent}: ${ms} ms`).join(" · ") : "Unmeasured"}</strong></div>
           <div><span className="label">Cache Hit Rate</span><strong>{Math.round(dash.cache_hit_rate * 100)}%</strong></div>
           <div><span className="label">Fallbacks</span><strong>{dash.fallbacks}</strong></div>
           <div><span className="label">Blocked Injections</span><strong>{dash.blocked_injections}</strong></div>
@@ -50,8 +51,8 @@ export const AgentOpsView: React.FC<Props> = ({ token, lastRunId }) => {
         <div className="inline-box">
           <strong>Latest Drift Report ({drift.status})</strong>
           <div className="muted">
-            Cards: {drift.total_cards} · Sources: {drift.source_count ?? "—"} · Verdicts:{" "}
-            {JSON.stringify(drift.verdict_distribution)}
+            Cards: {drift.total_cards} · Sources: {drift.source_count ?? "—"} · Freshness: {drift.freshness?.status ?? "unknown"} ·
+            Verdict shift: {drift.verdict_shift_distance ?? "not measured"} · Verdicts: {JSON.stringify(drift.verdict_distribution)}
           </div>
         </div>
       )}
@@ -66,7 +67,10 @@ export const AgentOpsView: React.FC<Props> = ({ token, lastRunId }) => {
       </div>
 
       {trace && (
-        <pre className="trace-box">{JSON.stringify(trace.records, null, 2)}</pre>
+        <>
+          <div className="muted">Cost: {trace.cost_measurement}; latency: {trace.latency_measurement}; tokens: {trace.token_measurement}</div>
+          <pre className="trace-box">{JSON.stringify(trace.records, null, 2)}</pre>
+        </>
       )}
     </div>
   );
