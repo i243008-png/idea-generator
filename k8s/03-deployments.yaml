@@ -166,7 +166,9 @@ spec:
         - name: scouts
           image: localhost:5000/idea-scouts:v1.0.0
           ports: [{ containerPort: 8000 }]
-          envFrom: [{ configMapRef: { name: app-env } }]
+          envFrom:
+            - configMapRef: { name: app-env }
+            - secretRef: { name: app-secrets }
           readinessProbe: { httpGet: { path: /ready, port: 8000 }, initialDelaySeconds: 3 }
           livenessProbe: { httpGet: { path: /health, port: 8000 }, initialDelaySeconds: 5 }
           resources:

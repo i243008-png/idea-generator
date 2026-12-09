@@ -19,3 +19,5 @@ traces/*.jsonl
 eval/results/*.json
 *.db
 *.sqlite
+
+!data/snapshots/real_cards.jsonl

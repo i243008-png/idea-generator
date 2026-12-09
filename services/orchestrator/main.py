@@ -253,7 +253,7 @@ async def _ideate(
     if _inprocess_mode():
         from services.ideation.main import DiscoverIdeasRequest, generate_and_debate
 
-        return await generate_and_debate(DiscoverIdeasRequest(**payload))
+        return await generate_and_debate(DiscoverIdeasRequest.model_validate(payload))
     return await _post_json(f"{M8_IDEATION_URL}/discover", payload)
 
 
@@ -276,7 +276,7 @@ async def _validate_agents(
     if _inprocess_mode():
         from services.validators.main import ValidateAgentsRequest, validate_idea_parallel
 
-        return await validate_idea_parallel(ValidateAgentsRequest(**payload))
+        return await validate_idea_parallel(ValidateAgentsRequest.model_validate(payload))
     return await _post_json(f"{M9_VALIDATORS_URL}/validate", payload)
 
 

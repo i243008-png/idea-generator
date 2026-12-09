@@ -26,9 +26,9 @@ from services.tools.main import sanitize_text
 def test_eval_harness_accuracy_and_zero_false_go() -> None:
     root = Path(__file__).resolve().parents[2]
     rows = [
-        json.loads(line)
-        for line in (root / "eval" / "verdicts" / "labelled_ideas.jsonl").read_text(encoding="utf-8").splitlines()
-        if line.strip()
+        json.loads(label_line)
+        for label_line in (root / "eval" / "verdicts" / "labelled_ideas.jsonl").read_text(encoding="utf-8").splitlines()
+        if label_line.strip()
     ]
     res = evaluate_config(rows, load_verdict_config())
     assert res["accuracy"] >= 0.85

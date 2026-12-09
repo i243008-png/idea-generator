@@ -96,7 +96,7 @@ def create_service_app(
         start = time.perf_counter()
         metrics.inc("http_requests_total")
         try:
-            response = await call_next(request)
+            response: Response = await call_next(request)
             elapsed_ms = (time.perf_counter() - start) * 1000.0
             metrics.observe("http_request_duration", elapsed_ms)
             if response.status_code >= 500:
